@@ -1,0 +1,16 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function mail() { return request.auth.token.email; }
+    function isOwner()   { return request.auth != null && mail() == 'soikot@mess.app'; }
+    function isManager() { return request.auth != null && mail() == 'mess.manager@mess.app'; }
+    function isViewer()  { return request.auth != null && mail() == 'ragular@mess.app'; }
+
+    // খাতা: তিনজনই দেখতে পারবে। মালিক ও ম্যানেজার লিখবে। শুধু মালিক মুছবে।
+    match /books/{bookId} {
+      allow read: if isOwner() || isManager() || isViewer();
+      allow create, update: if isOwner() || isManager();
+      allow delete: if isOwner();
+    }
+  }
+}

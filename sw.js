@@ -1,0 +1,25 @@
+// অফলাইনে অ্যাপ খোলার জন্য ফাইল জমিয়ে রাখে। হিসাবের ডেটা রাখে Firestore নিজে।
+var CACHE = 'mess-hisab-v1';
+var SHELL = ['./', './index.html', './firebase-config.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+var HOSTS = [self.location.hostname, 'www.gstatic.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
+self.addEventListener('install', function (e) {
+  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
+});
+self.addEventListener('activate', function (e) {
+  e.waitUntil(caches.keys().then(function (ks) {
+    return Promise.all(ks.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); }));
+  }).then(function () { return self.clients.claim(); }));
+});
+self.addEventListener('fetch', function (e) {
+  var r = e.request, u = new URL(r.url);
+  if (r.method !== 'GET' || HOSTS.indexOf(u.hostname) < 0) return;
+  e.respondWith(caches.open(CACHE).then(function (c) {
+    return c.match(r, { ignoreSearch: false }).then(function (hit) {
+      var net = fetch(r).then(function (res) {
+        if (res && (res.ok || res.type === 'opaque')) c.put(r, res.clone());
+        return res;
+      }).catch(function () { return hit; });
+      return hit || net;
+    });
+  }));
+});
