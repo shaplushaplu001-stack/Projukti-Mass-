@@ -862,11 +862,14 @@ function xsStyle(){
   if(document.getElementById('xs-style'))return;
   var st=document.createElement('style');st.id='xs-style';
   st.textContent=
-  '#xs-bar{position:fixed;top:calc(env(safe-area-inset-top,0px) + 6px);right:8px;z-index:60;display:flex;gap:6px;align-items:center}'+
+  '#xs-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 70px);z-index:60;display:flex;gap:2px;align-items:center;padding:4px;background:rgba(20,28,58,.92);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.14);border-radius:999px;box-shadow:0 6px 18px rgba(0,0,0,.35)}'+
   '#xs-bar[hidden]{display:none}'+
-  '#xs-bar button{border:0;border-radius:999px;padding:6px 10px;font:inherit;font-size:12px;color:#fff;background:#203A8F;box-shadow:0 2px 6px rgba(0,0,0,.25);cursor:pointer;position:relative}'+
-  '#xs-online{background:#1f7a4d}'+
-  '.xs-badge{position:absolute;top:-5px;right:-5px;background:#d62828;color:#fff;border-radius:999px;font-size:10px;min-width:16px;height:16px;line-height:16px;text-align:center;padding:0 4px}'+
+  '#xs-bar button{border:0;border-radius:999px;padding:7px 12px;font:inherit;font-size:12px;font-weight:600;color:#dfe6ff;background:transparent;cursor:pointer;position:relative;white-space:nowrap}'+
+  '#xs-bar button:active{background:rgba(255,255,255,.08)}'+
+  '#xs-chatbtn{background:#3b5bdb;color:#fff}'+
+  '#xs-online{color:#9ff0c9}'+
+  '#xs-online:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#34d399;margin-right:6px;vertical-align:middle}'+
+  '.xs-badge{position:absolute;top:-4px;right:-2px;background:#ef4444;color:#fff;border:2px solid #141c3a;border-radius:999px;font-size:10px;min-width:18px;height:18px;line-height:14px;text-align:center;padding:0 4px}'+
   '#xs-panel{position:fixed;inset:0;z-index:70;background:#f3f4f8;display:flex;flex-direction:column;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}'+
   '#xs-panel[hidden]{display:none}'+
   '.xs-head{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;background:#203A8F;color:#fff;font-weight:600}'+
