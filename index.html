@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font-size:14px}img{max-width:100%}[hidden]{display:none!important}</style>
+<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font-size:14px;padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}img{max-width:100%}[hidden]{display:none!important}</style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap">
@@ -188,7 +188,7 @@ label.fl{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:
 .seg input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
 .live{margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--surface2);font-size:14px;display:flex;justify-content:space-between;gap:8px}
 
-nav#nav{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav#nav{position:fixed;left:0;right:0;bottom:env(safe-area-inset-bottom,0px);z-index:30;background:var(--surface);border-top:1px solid var(--line);padding-bottom:0}
 nav .tabs{display:grid;grid-template-columns:repeat(5,1fr)}
 nav button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 2px 7px;font-size:11.5px;font-weight:600;color:var(--muted)}
 nav button.on{color:var(--accent)}
@@ -235,7 +235,7 @@ label.rem input{width:20px;height:20px;flex:none}
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,setPersistence,browserLocalPersistence,browserSessionPersistence,signInWithEmailAndPassword,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,onSnapshot,setDoc,deleteDoc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,getDoc,onSnapshot,setDoc,deleteDoc,addDoc,query,orderBy,limitToLast,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {firebaseConfig} from "./firebase-config.js";
 (function(){
 "use strict";
@@ -363,9 +363,14 @@ async function boot(){
   fb.fs=initializeFirestore(fb.app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
   onAuthStateChanged(fb.auth,async function(u){
     if(!u){stopBooks();S.books=[];S.active=null;S.loaded=false;S.user=null;S.role=null;S.auth='out';render();return}
-    var role=ROLE_BY_EMAIL[String(u.email||'').toLowerCase()]||null;
-    if(role!=='owner'&&role!=='manager'&&role!=='viewer'){S.loginErr='এই আইডি দিয়ে ঢোকার অনুমতি নেই।';try{await signOut(fb.auth)}catch(e){}return}
-    S.loginErr='';S.user=norm(String(u.email||'').replace('@mess.app','').replace(/\./g,' '));S.role=role;S.auth='in';
+    var prof=null;
+    try{var snap=await getDoc(doc(fb.fs,'users',u.uid));prof=snap.exists()?snap.data():null}
+    catch(e){S.loginErr='প্রোফাইল পড়া যায়নি। ইন্টারনেট চেক করে আবার চেষ্টা করুন।';try{await signOut(fb.auth)}catch(x){}return}
+    if(!prof){S.loginErr='এই অ্যাকাউন্টের প্রোফাইল পাওয়া যায়নি। মালিককে জানান।';try{await signOut(fb.auth)}catch(x){}return}
+    if(prof.active!==true){S.loginErr='এই অ্যাকাউন্টটি বন্ধ আছে। মালিককে জানান।';try{await signOut(fb.auth)}catch(x){}return}
+    var role=prof.role;
+    if(role!=='owner'&&role!=='admin'&&role!=='manager'&&role!=='member'&&role!=='viewer'){S.loginErr='এই অ্যাকাউন্টের ভূমিকা সঠিক নয়।';try{await signOut(fb.auth)}catch(x){}return}
+    S.loginErr='';S.user=prof.name?String(prof.name):norm(String(u.email||'').replace('@mess.app','').replace(/\./g,' '));S.role=role;S.auth='in';
     startBooks();render();
   });
   window.addEventListener('online',function(){setStatus(S.status)});window.addEventListener('offline',function(){setStatus(S.status)});
@@ -847,6 +852,163 @@ $('#impfile').addEventListener('change',function(e){
 });
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(function(){});
 boot();
+/* ---------- চ্যাট, নোটিস, অনলাইন ---------- */
+var ROLE_LABEL={owner:'ওনার',admin:'অ্যাডমিন',manager:'ম্যানেজার',member:'সদস্য',viewer:'রেগুলার'};
+var XS={me:null,name:'',role:'',label:'',view:null,chat:[],notices:[],presence:[],online:[],unsubs:[],hb:null};
+function xsTs(t){return t&&t.toMillis?t.toMillis():(t&&t.seconds?t.seconds*1000:Date.now())}
+function xsTime(ms){var d=new Date(ms);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
+function xsErr(){alert('কাজটি হয়নি। ইন্টারনেট বা অনুমতি চেক করুন।')}
+function xsStyle(){
+  if(document.getElementById('xs-style'))return;
+  var st=document.createElement('style');st.id='xs-style';
+  st.textContent=
+  '#xs-bar{position:fixed;top:calc(env(safe-area-inset-top,0px) + 6px);right:8px;z-index:60;display:flex;gap:6px;align-items:center}'+
+  '#xs-bar[hidden]{display:none}'+
+  '#xs-bar button{border:0;border-radius:999px;padding:6px 10px;font:inherit;font-size:12px;color:#fff;background:#203A8F;box-shadow:0 2px 6px rgba(0,0,0,.25);cursor:pointer;position:relative}'+
+  '#xs-online{background:#1f7a4d}'+
+  '.xs-badge{position:absolute;top:-5px;right:-5px;background:#d62828;color:#fff;border-radius:999px;font-size:10px;min-width:16px;height:16px;line-height:16px;text-align:center;padding:0 4px}'+
+  '#xs-panel{position:fixed;inset:0;z-index:70;background:#f3f4f8;display:flex;flex-direction:column;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}'+
+  '#xs-panel[hidden]{display:none}'+
+  '.xs-head{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;background:#203A8F;color:#fff;font-weight:600}'+
+  '.xs-head button{background:none;border:0;color:#fff;font-size:22px;cursor:pointer}'+
+  '.xs-list{flex:1;overflow:auto;padding:12px 14px}'+
+  '.xs-msg{background:#fff;border-radius:12px;padding:8px 10px;margin:0 0 8px;box-shadow:0 1px 2px rgba(0,0,0,.08);word-break:break-word}'+
+  '.xs-msg small{color:#6b7280;font-size:11px;display:block;margin-bottom:2px}'+
+  '.xs-del{float:right;background:none;border:0;color:#b00;font-size:11px;cursor:pointer}'+
+  '.xs-form{display:flex;gap:8px;padding:10px 14px;background:#fff;border-top:1px solid #ddd}'+
+  '.xs-form textarea{flex:1;resize:none;border:1px solid #ccc;border-radius:10px;padding:8px;font:inherit;font-size:14px;height:44px}'+
+  '.xs-form button{background:#203A8F;color:#fff;border:0;border-radius:10px;padding:0 16px;font:inherit;cursor:pointer}'+
+  '.xs-row{padding:8px 0;border-bottom:1px solid #e5e7eb}'+
+  '.xs-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#1f7a4d;margin-right:6px}'+
+  '.xs-off{background:#9ca3af}';
+  document.head.appendChild(st);
+}
+function xsMount(){
+  xsStyle();
+  if(document.getElementById('xs-bar'))return;
+  var bar=document.createElement('div');bar.id='xs-bar';bar.hidden=true;
+  bar.innerHTML='<button type="button" id="xs-online">০ জন অনলাইন</button>'+
+    '<button type="button" id="xs-chatbtn">চ্যাট<span class="xs-badge" id="xs-chatbadge" hidden>0</span></button>'+
+    '<button type="button" id="xs-noticebtn">নোটিস<span class="xs-badge" id="xs-noticebadge" hidden>0</span></button>';
+  document.body.appendChild(bar);
+  var p=document.createElement('div');p.id='xs-panel';p.hidden=true;document.body.appendChild(p);
+  bar.addEventListener('click',function(e){
+    var b=e.target.closest('button');if(!b)return;
+    if(b.id==='xs-online')xsOpen('members');
+    else if(b.id==='xs-chatbtn')xsOpen('chat');
+    else if(b.id==='xs-noticebtn')xsOpen('notice');
+  });
+  p.addEventListener('click',function(e){
+    if(e.target.closest('[data-xs-close]')){xsClose();return}
+    var d=e.target.closest('[data-xs-del]');
+    if(d){deleteDoc(doc(fb.fs,'chat',d.getAttribute('data-xs-del'))).catch(xsErr);return}
+    var n=e.target.closest('[data-xs-ndel]');
+    if(n){deleteDoc(doc(fb.fs,'notices',n.getAttribute('data-xs-ndel'))).catch(xsErr);return}
+  });
+  p.addEventListener('submit',function(e){
+    var f=e.target.closest('form[data-xs-form]');if(!f)return;
+    e.preventDefault();
+    var inp=document.getElementById('xs-input');var t=((inp&&inp.value)||'').trim();
+    if(!t||!XS.me)return;
+    var kind=f.getAttribute('data-xs-form');
+    var col=kind==='chat'?'chat':'notices';
+    var max=kind==='chat'?500:1000;
+    addDoc(collection(fb.fs,col),{uid:XS.me,label:XS.label,text:t.slice(0,max),createdAt:serverTimestamp()})
+      .then(function(){if(inp)inp.value=''}).catch(xsErr);
+  });
+}
+function xsOpen(kind){
+  XS.view=kind;
+  if(kind==='chat')lsSet('xsChatSeen',String(Date.now()));
+  if(kind==='notice')lsSet('xsNoticeSeen',String(Date.now()));
+  xsRender();xsBadges();
+}
+function xsClose(){XS.view=null;xsRender();}
+function xsRender(){
+  var p=document.getElementById('xs-panel');if(!p)return;
+  if(!XS.view){p.hidden=true;p.innerHTML='';return}
+  var old=document.getElementById('xs-input');var keep=old?old.value:'';
+  p.hidden=false;
+  var title=XS.view==='chat'?'চ্যাট':XS.view==='notice'?'নোটিস':'অনলাইন সদস্য';
+  var body='';
+  if(XS.view==='chat'){
+    var msgs=XS.chat.map(function(m){
+      var del=(m.uid===XS.me||XS.role==='owner')?'<button class="xs-del" type="button" data-xs-del="'+esc(m.id)+'">মুছুন</button>':'';
+      return '<div class="xs-msg">'+del+'<small>'+esc(m.label)+' · '+xsTime(m.ts)+'</small>'+esc(m.text)+'</div>';
+    }).join('')||'<p class="dim">এখনো কোনো বার্তা নেই</p>';
+    body='<div class="xs-list" id="xs-chatlist">'+msgs+'</div>'+
+      '<form class="xs-form" data-xs-form="chat"><textarea id="xs-input" maxlength="500" placeholder="লিখুন..."></textarea><button type="submit">পাঠান</button></form>';
+  } else if(XS.view==='notice'){
+    var canPost=XS.role==='owner'||XS.role==='admin'||XS.role==='manager';
+    var list=XS.notices.map(function(n){
+      var del=(n.uid===XS.me||XS.role==='owner')?'<button class="xs-del" type="button" data-xs-ndel="'+esc(n.id)+'">মুছুন</button>':'';
+      return '<div class="xs-msg">'+del+'<small>'+esc(n.label)+' · '+xsTime(n.ts)+'</small>'+esc(n.text)+'</div>';
+    }).join('')||'<p class="dim">কোনো নোটিস নেই</p>';
+    body=(canPost?'<form class="xs-form" data-xs-form="notice" style="flex-direction:column"><textarea id="xs-input" maxlength="1000" placeholder="নোটিস লিখুন..." style="height:70px"></textarea><button type="submit">নোটিস দিন</button></form>':'')+
+      '<div class="xs-list">'+list+'</div>';
+  } else {
+    body='<div class="xs-list">'+(XS.presence.map(function(u){
+      return '<div class="xs-row"><span class="xs-dot'+(u.online?'':' xs-off')+'"></span>'+esc(u.name)+' <small class="dim">('+esc(ROLE_LABEL[u.role]||u.role)+') '+(u.online?'অনলাইন':'অফলাইন')+'</small></div>';
+    }).join('')||'<p class="dim">কেউ নেই</p>')+'</div>';
+  }
+  p.innerHTML='<div class="xs-head"><span>'+title+'</span><button type="button" data-xs-close aria-label="বন্ধ">×</button></div>'+body;
+  var inp=document.getElementById('xs-input');if(inp&&keep)inp.value=keep;
+  if(XS.view==='chat'){var l=document.getElementById('xs-chatlist');if(l)l.scrollTop=l.scrollHeight}
+}
+function xsBadges(){
+  var cs=Number(lsGet('xsChatSeen')||0),ns=Number(lsGet('xsNoticeSeen')||0);
+  var cu=XS.chat.filter(function(m){return m.ts>cs&&m.uid!==XS.me}).length;
+  var nu=XS.notices.filter(function(n){return n.ts>ns&&n.uid!==XS.me}).length;
+  if(XS.view==='chat')cu=0;
+  if(XS.view==='notice')nu=0;
+  setBadge('xs-chatbadge',cu);setBadge('xs-noticebadge',nu);
+}
+function setBadge(id,n){var b=document.getElementById(id);if(!b)return;b.hidden=!n;b.textContent=n>99?'99+':n}
+function xsUpdateOnline(){var b=document.getElementById('xs-online');if(b)b.textContent=XS.online.length+' জন অনলাইন'}
+function xsBeat(){
+  if(!XS.me)return;
+  setDoc(doc(fb.fs,'presence',XS.me),{name:XS.name,role:XS.role,lastSeen:serverTimestamp()},{merge:true}).catch(function(){});
+}
+function xsStop(){
+  XS.unsubs.forEach(function(f){try{f()}catch(e){}});XS.unsubs=[];
+  if(XS.hb){clearInterval(XS.hb);XS.hb=null}
+  XS.me=null;XS.view=null;XS.chat=[];XS.notices=[];XS.presence=[];XS.online=[];
+  var bar=document.getElementById('xs-bar');if(bar)bar.hidden=true;
+  xsRender();
+}
+async function xsStart(u){
+  xsStop();
+  var d;
+  try{var s=await getDoc(doc(fb.fs,'users',u.uid));d=s.data()||{}}catch(e){return}
+  if(d.active!==true)return;
+  XS.me=u.uid;XS.name=d.name?String(d.name):'';XS.role=d.role||'';XS.label=ROLE_LABEL[XS.role]||XS.role;
+  xsMount();document.getElementById('xs-bar').hidden=false;
+  XS.unsubs.push(onSnapshot(query(collection(fb.fs,'chat'),orderBy('createdAt','asc'),limitToLast(100)),function(snap){
+    XS.chat=snap.docs.map(function(x){var v=x.data();return {id:x.id,uid:v.uid,label:v.label||'',text:v.text||'',ts:xsTs(v.createdAt)}});
+    if(XS.view==='chat')lsSet('xsChatSeen',String(Date.now()));
+    xsRender();xsBadges();
+  },function(){}));
+  XS.unsubs.push(onSnapshot(query(collection(fb.fs,'notices'),orderBy('createdAt','desc'),limitToLast(50)),function(snap){
+    XS.notices=snap.docs.map(function(x){var v=x.data();return {id:x.id,uid:v.uid,label:v.label||'',text:v.text||'',ts:xsTs(v.createdAt)}}).reverse();
+    if(XS.view==='notice')lsSet('xsNoticeSeen',String(Date.now()));
+    xsRender();xsBadges();
+  },function(){}));
+  XS.unsubs.push(onSnapshot(collection(fb.fs,'presence'),function(snap){
+    XS.presence=snap.docs.map(function(x){var v=x.data();return {id:x.id,name:v.name||'',role:v.role||'',online:xsTs(v.lastSeen)>Date.now()-11*60000}});
+    XS.online=XS.presence.filter(function(p){return p.online});
+    xsUpdateOnline();xsRender();
+  },function(){}));
+  xsBeat();
+  XS.hb=setInterval(xsBeat,5*60000);
+  xsRender();xsBadges();
+}
+/* বুট শেষ হলে এই লিসনার চালু হবে */
+var xsWait=setInterval(function(){
+  if(!fb.auth||!fb.fs)return;
+  clearInterval(xsWait);
+  onAuthStateChanged(fb.auth,function(u){if(u)xsStart(u);else xsStop()});
+},200);
+
 })();
 </script>
 </body>

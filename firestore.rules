@@ -6,11 +6,56 @@ service cloud.firestore {
     function isManager() { return request.auth != null && mail() == 'mess.manager@mess.app'; }
     function isViewer()  { return request.auth != null && mail() == 'ragular@mess.app'; }
 
-    // খাতা: তিনজনই দেখতে পারবে। মালিক ও ম্যানেজার লিখবে। শুধু মালিক মুছবে।
+    function myProfile() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function activeUser() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && myProfile().active == true;
+    }
+    function staff() { return activeUser() && myProfile().role in ['owner','admin','manager']; }
+
+    // প্রোফাইল: নিজের ডকুমেন্ট পড়া যাবে, লেখা যাবে না
+    match /users/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    // খাতা (হিসাব): আগের নিয়মই থাকবে
     match /books/{bookId} {
       allow read: if isOwner() || isManager() || isViewer();
       allow create, update: if isOwner() || isManager();
       allow delete: if isOwner();
+    }
+
+    // চ্যাট: সক্রিয় সবাই পড়বে ও লিখবে, নিজের বার্তা বা মালিক মুছতে পারবে
+    match /chat/{id} {
+      allow read: if activeUser();
+      allow create: if activeUser()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 500;
+      allow update: if false;
+      allow delete: if activeUser()
+        && (resource.data.uid == request.auth.uid || myProfile().role == 'owner');
+    }
+
+    // নোটিস: মালিক, অ্যাডমিন, ম্যানেজার লিখবে; সবাই পড়বে
+    match /notices/{id} {
+      allow read: if activeUser();
+      allow create: if staff() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 1000;
+      allow update: if false;
+      allow delete: if staff()
+        && (resource.data.uid == request.auth.uid || myProfile().role == 'owner');
+    }
+
+    // অনলাইন স্ট্যাটাস: সবাই দেখবে, নিজেরটা শুধু লিখবে
+    match /presence/{uid} {
+      allow read: if activeUser();
+      allow write: if activeUser() && request.auth.uid == uid;
     }
   }
 }
