@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font-size:14px;padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}img{max-width:100%}[hidden]{display:none!important}</style>
+<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font-size:14px}img{max-width:100%}[hidden]{display:none!important}</style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap">
@@ -188,7 +188,7 @@ label.fl{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:
 .seg input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
 .live{margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--surface2);font-size:14px;display:flex;justify-content:space-between;gap:8px}
 
-nav#nav{position:fixed;left:0;right:0;bottom:env(safe-area-inset-bottom,0px);z-index:30;background:var(--surface);border-top:1px solid var(--line);padding-bottom:0}
+nav#nav{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
 nav .tabs{display:grid;grid-template-columns:repeat(5,1fr)}
 nav button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 2px 7px;font-size:11.5px;font-weight:600;color:var(--muted)}
 nav button.on{color:var(--accent)}
@@ -235,7 +235,7 @@ label.rem input{width:20px;height:20px;flex:none}
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,setPersistence,browserLocalPersistence,browserSessionPersistence,signInWithEmailAndPassword,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,getDoc,onSnapshot,setDoc,deleteDoc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,onSnapshot,setDoc,deleteDoc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {firebaseConfig} from "./firebase-config.js";
 (function(){
 "use strict";
@@ -363,14 +363,9 @@ async function boot(){
   fb.fs=initializeFirestore(fb.app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
   onAuthStateChanged(fb.auth,async function(u){
     if(!u){stopBooks();S.books=[];S.active=null;S.loaded=false;S.user=null;S.role=null;S.auth='out';render();return}
-    var prof=null;
-    try{var snap=await getDoc(doc(fb.fs,'users',u.uid));prof=snap.exists()?snap.data():null}
-    catch(e){S.loginErr='প্রোফাইল পড়া যায়নি। ইন্টারনেট চেক করে আবার চেষ্টা করুন।';try{await signOut(fb.auth)}catch(x){}return}
-    if(!prof){S.loginErr='এই অ্যাকাউন্টের প্রোফাইল পাওয়া যায়নি। মালিককে জানান।';try{await signOut(fb.auth)}catch(x){}return}
-    if(prof.active!==true){S.loginErr='এই অ্যাকাউন্টটি বন্ধ আছে। মালিককে জানান।';try{await signOut(fb.auth)}catch(x){}return}
-    var role=prof.role;
-    if(role!=='owner'&&role!=='admin'&&role!=='manager'&&role!=='member'&&role!=='viewer'){S.loginErr='এই অ্যাকাউন্টের ভূমিকা সঠিক নয়।';try{await signOut(fb.auth)}catch(x){}return}
-    S.loginErr='';S.user=prof.name?String(prof.name):norm(String(u.email||'').replace('@mess.app','').replace(/\./g,' '));S.role=role;S.auth='in';
+    var role=ROLE_BY_EMAIL[String(u.email||'').toLowerCase()]||null;
+    if(role!=='owner'&&role!=='manager'&&role!=='viewer'){S.loginErr='এই আইডি দিয়ে ঢোকার অনুমতি নেই।';try{await signOut(fb.auth)}catch(e){}return}
+    S.loginErr='';S.user=norm(String(u.email||'').replace('@mess.app','').replace(/\./g,' '));S.role=role;S.auth='in';
     startBooks();render();
   });
   window.addEventListener('online',function(){setStatus(S.status)});window.addEventListener('offline',function(){setStatus(S.status)});
