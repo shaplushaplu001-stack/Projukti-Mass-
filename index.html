@@ -173,7 +173,7 @@ input.bad{border-color:#ef4444!important;outline:2px solid rgba(239,68,68,.3)}
 .pill.ok{background:var(--ok-soft);color:var(--ok)}.pill.warn{background:var(--warn-soft);color:var(--warn)}.pill.bad{background:var(--bad-soft);color:var(--bad)}
 
 .ml{display:flex;align-items:center;gap:8px;padding:10px 12px 10px 14px;border-bottom:1px solid var(--line)}
-.ml:last-child{border-bottom:0}
+.ml:last-child{border-bottom:0} .ml.acc{flex-wrap:wrap} .uacts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;flex:1 1 100%;padding-left:46px} .uacts .btn{white-space:nowrap}
 .ml .mn{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere}
 .uav{width:38px;height:38px;border-radius:50%;flex:none;display:grid;place-items:center;overflow:hidden;background:var(--accent-soft);color:var(--accent);font-weight:700}.uav img{width:100%;height:100%;object-fit:cover}
 .ml .ms{font-size:12px;color:var(--muted)}
@@ -696,10 +696,12 @@ function accHtml(){
   var h='<h2 class="sec">অ্যাপ অ্যাকাউন্ট</h2><div class="card"><label class="ml" style="cursor:pointer"><div class="mn">নতুনরা সাথে সাথে ঢুকতে পারবে<div class="ms">বন্ধ রাখলে আপনি অনুমোদন দেওয়ার পর ঢুকবে</div></div><input type="checkbox" data-act="auto"'+(XS.auto?' checked':'')+' style="width:22px;height:22px"></label>';
   us.forEach(function(u){
     var boss=u.id===XS.me||u.role==='owner'||(u.role==='admin'&&XS.role!=='owner'),st=u.active?'':(u.status==='pending'?'pending':'kicked');
-    h+='<div class="ml"><span class="uav">'+(u.photo?'<img src="'+esc(u.photo)+'" alt="">':esc((u.name||'?').charAt(0)))+'</span><div class="mn">'+esc(u.name||u.uname||'')+'<div class="ms">'+(u.uname?'@'+esc(u.uname)+' · ':'')+esc(ROLE_LABEL[u.role]||u.role||'')+(st==='pending'?' · <b style="color:#d97706">অপেক্ষমাণ</b>':st?' · <b style="color:#DC2626">বের করা</b>':'')+'</div></div>';
+    h+='<div class="ml acc"><span class="uav">'+(u.photo?'<img src="'+esc(u.photo)+'" alt="">':esc((u.name||'?').charAt(0)))+'</span><div class="mn">'+esc(u.name||u.uname||'')+'<div class="ms">'+(u.uname?'@'+esc(u.uname)+' · ':'')+esc(ROLE_LABEL[u.role]||u.role||'')+(st==='pending'?' · <b style="color:#d97706">অপেক্ষমাণ</b>':st?' · <b style="color:#DC2626">বের করা</b>':'')+'</div></div>';
     if(!boss){
+      h+='<div class="uacts">';
       h+=st?'<button class="btn sm pri" data-act="uok" data-u="'+esc(u.id)+'">'+(st==='pending'?'অনুমোদন':'ফেরত আনুন')+'</button>':(u.role==='admin'?'':'<button class="btn sm" data-act="urole" data-u="'+esc(u.id)+'">'+(u.role==='manager'?'সদস্য করুন':'ম্যানেজার করুন')+'</button>')+(XS.role==='owner'?'<button class="btn sm" data-act="uadm" data-u="'+esc(u.id)+'">'+(u.role==='admin'?'অ্যাডমিন সরান':'অ্যাডমিন করুন')+'</button>':'');
       h+=st!=='kicked'?'<button class="btn sm dng" data-act="ukick" data-u="'+esc(u.id)+'">'+(st==='pending'?'বাতিল':'কিক')+'</button>':'<button class="btn sm dng" data-act="udel" data-u="'+esc(u.id)+'">মুছুন</button>';
+      h+='</div>';
     }
     h+='</div>';
   });
