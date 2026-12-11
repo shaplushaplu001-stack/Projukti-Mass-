@@ -526,7 +526,7 @@ function mainHtml(b){
   return h+'</div>';
 }
 function sumHtml(b,c){
-  var h='<div class="hero"><div class="lb">লিয়াকত মামার টাকা</div><div class="big">৳ '+fmt(c.liy)+'</div><div class="sub">বাজারে বাকি '+fmt(c.baki)+' − শোধ '+fmt(c.bpaid)+'</div></div>';
+  var h=xsTickHtml()+'<div class="hero"><div class="lb">লিয়াকত মামার টাকা</div><div class="big">৳ '+fmt(c.liy)+'</div><div class="sub">বাজারে বাকি '+fmt(c.baki)+' − শোধ '+fmt(c.bpaid)+'</div></div>';
   h+='<div class="stats">'+
    '<div class="card stat warn"><div class="lb">মোট বাকি</div><div class="fig">'+fmt(c.due)+'</div><div class="sub">সদস্যদের বাকি জমা</div></div>'+
    '<div class="card stat ok"><div class="lb">মোট পেইড</div><div class="fig">'+fmt(c.paid)+'</div><div class="sub">বাকি থেকে শোধ হয়েছে</div></div>'+
@@ -665,7 +665,7 @@ function memHtml(b,c){
   h+='<div class="card">';
   if(!b.members.length)h+='<div class="empty"><p>এখনো কোনো সদস্য নেই।</p></div>';
   c.mem.forEach(function(r){
-    h+='<div class="ml"><div class="mn">'+esc(r.m.name)+'<div class="ms">জমা '+fmt(r.cash)+' · বাকি '+fmt(r.due)+' · মিল '+fmt(r.meals)+'</div></div>'+(ed?'<button class="ib" data-act="memedit" data-m="'+r.m.id+'" aria-label="নাম বদলান">'+ic('edit',19)+'</button><button class="ib" data-act="memdel" data-m="'+r.m.id+'" aria-label="সদস্য সরান">'+ic('trash',19)+'</button>':'')+'</div>';
+    h+='<div class="ml'+(ed?' mdrag':'')+'" data-mid="'+esc(r.m.id)+'"><div class="mn">'+esc(r.m.name)+'<div class="ms">জমা '+fmt(r.cash)+' · বাকি '+fmt(r.due)+' · মিল '+fmt(r.meals)+'</div></div>'+(ed?'<button class="ib" data-act="memedit" data-m="'+r.m.id+'" aria-label="নাম বদলান">'+ic('edit',19)+'</button><button class="ib" data-act="memdel" data-m="'+r.m.id+'" aria-label="সদস্য সরান">'+ic('trash',19)+'</button>':'')+'</div>';
   });
   return h+'</div><p class="hint">সদস্য সরালে তার সব জমা ও মিলের হিসাব এই খাতা থেকে মুছে যায়।</p>';
 }
@@ -1070,6 +1070,7 @@ function xsMount(){
   });
   p.addEventListener('click',function(e){
     if(e.target.closest('[data-xs-close]')){xsClose();return}
+    if(e.target.closest('[data-xs-tk]')){xsTkToggle();return}
     var d=e.target.closest('[data-xs-del]');
     if(d){deleteDoc(doc(fb.fs,'chat',d.getAttribute('data-xs-del'))).catch(xsErr);return}
     var n=e.target.closest('[data-xs-ndel]');
@@ -1105,6 +1106,93 @@ function xsOpen(kind){
   xsRender();xsBadges();
 }
 function xsClose(){XS.view=null;xsRender();}
+
+/* ---------- নোটিস পপ-আপ (ডান থেকে বাম) ও সদস্য ক্রম ---------- */
+function xsInjectCss(){
+  if(document.getElementById('xs-extra-css'))return;
+  var st=document.createElement('style');st.id='xs-extra-css';
+  st.textContent='.xs-tk{margin:0 0 12px;height:36px;border-radius:10px;overflow:hidden;position:relative;background:var(--xs-nbg);border:1px solid var(--xs-nbd);color:var(--xs-nfg)}'+
+  '.xs-tk-in{position:absolute;inset:0;display:flex;align-items:center;padding:0 12px;white-space:nowrap;font-size:14px;font-weight:600;animation:xsTk 12s linear infinite}'+
+  '@keyframes xsTk{from{transform:translateX(100%)}to{transform:translateX(-100%)}}'+
+  '.xs-tkrow{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;margin-bottom:10px;border:1px solid var(--xs-line);border-radius:12px;background:var(--xs-bar);font-size:14px;font-weight:600;color:var(--xs-fg)}'+
+  '.xs-tksw{position:relative;width:44px;height:26px;border-radius:26px;border:0;background:#CBD5E1;cursor:pointer;padding:0;flex:none}'+
+  '.xs-tksw i{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s}'+
+  '.xs-tksw.on{background:#16A34A}.xs-tksw.on i{transform:translateX(18px)}'+
+  '.ml.mdrag{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}'+
+  '.ml.lifting{box-shadow:0 6px 18px rgba(0,0,0,.2);background:var(--xs-bar);position:relative;z-index:2;cursor:grabbing}';
+  document.head.appendChild(st);
+}
+function xsTkOn(){return lsGet('xsTickOn')!=='0'}
+function xsTkText(){var n=XS.notices&&XS.notices[XS.notices.length-1];return n?n.text:''}
+function xsTickHtml(){
+  xsInjectCss();
+  if(!xsTkOn()||!xsTkText())return '';
+  return '<div class="xs-tk" id="xs-tk"><div class="xs-tk-in">📢 সর্বশেষ নোটিস: '+esc(xsTkText())+'</div></div>';
+}
+function xsTickUpdate(){
+  var e=document.getElementById('xs-tk'),h=xsTickHtml();
+  if(e){if(h)e.outerHTML=h;else e.parentNode.removeChild(e);return}
+  if(h&&S.tab==='sum'){var m=document.querySelector('.hero');if(m)m.insertAdjacentHTML('beforebegin',h)}
+}
+function xsTkSwitch(){
+  xsInjectCss();
+  var on=xsTkOn();
+  return '<div class="xs-tkrow"><span>নোটিস পপ-আপ দেখাও</span><button type="button" class="xs-tksw'+(on?' on':'')+'" data-xs-tk role="switch" aria-checked="'+(on?'true':'false')+'" aria-label="নোটিস পপ-আপ চালু বা বন্ধ"><i></i></button></div>';
+}
+function xsTkToggle(){lsSet('xsTickOn',xsTkOn()?'0':'1');xsTickUpdate();xsRender()}
+
+var MD={pend:null,drag:null};
+document.addEventListener('pointerdown',function(e){
+  var t=e.target,r=t.closest&&t.closest('.ml.mdrag');
+  if(!r||t.closest('button'))return;
+  if(e.pointerType==='mouse'&&e.button!==0)return;
+  MD.pend={row:r,x:e.clientX,y:e.clientY,id:e.pointerId,t:setTimeout(mdStart,350)};
+});
+function mdStart(){
+  var p=MD.pend;if(!p)return;
+  MD.drag={row:p.row,y:p.y,list:p.row.parentNode};
+  p.row.classList.add('lifting');
+  try{p.row.setPointerCapture(p.id)}catch(_){}
+  if(navigator.vibrate)navigator.vibrate(15);
+}
+window.addEventListener('pointermove',function(e){
+  var p=MD.pend;
+  if(p&&!MD.drag){
+    if(Math.abs(e.clientY-p.y)>10||Math.abs(e.clientX-p.x)>10){clearTimeout(p.t);MD.pend=null}
+    return;
+  }
+  var d=MD.drag;if(!d)return;
+  e.preventDefault();
+  var row=d.row,dy=e.clientY-d.y;d.y=e.clientY;
+  var prev=row.previousElementSibling,next=row.nextElementSibling,r=row.getBoundingClientRect();
+  if(dy<0&&prev&&prev.classList.contains('mdrag')){
+    var pr=prev.getBoundingClientRect();
+    if(r.top<pr.top+pr.height/2)row.parentNode.insertBefore(row,prev);
+  }else if(dy>0&&next&&next.classList.contains('mdrag')){
+    var nr=next.getBoundingClientRect();
+    if(r.bottom>nr.top+nr.height/2)row.parentNode.insertBefore(next,row);
+  }
+},{passive:false});
+function mdEnd(){
+  var p=MD.pend,d=MD.drag;
+  if(p)clearTimeout(p.t);
+  MD.pend=null;
+  if(!d)return;
+  MD.drag=null;
+  d.row.classList.remove('lifting');
+  var b=cur();if(!b||!editable(b))return render();
+  var ids=[].map.call(d.list.querySelectorAll('.ml.mdrag'),function(x){return x.getAttribute('data-mid')});
+  var byId={};b.members.forEach(function(m){byId[m.id]=m});
+  var nm=ids.map(function(id){return byId[id]}).filter(Boolean);
+  if(nm.length!==b.members.length)return render();
+  var changed=nm.some(function(m,i){return m!==b.members[i]});
+  if(!changed)return;
+  b.members=nm;touch(b);render();toast('ক্রম বদলানো হয়েছে');
+}
+window.addEventListener('pointerup',mdEnd);
+window.addEventListener('pointercancel',mdEnd);
+xsInjectCss();
+
 function xsRender(){
   var p=document.getElementById('xs-panel');if(!p)return;
   if(!XS.view){p.hidden=true;p.innerHTML='';return}
@@ -1126,7 +1214,7 @@ function xsRender(){
       var del=(n.uid===XS.me||XS.role==='owner'||XS.role==='admin')?'<button class="xs-del" type="button" data-xs-ndel="'+esc(n.id)+'">মুছুন</button>':'';
       return '<div class="xs-n"><div class="nh"><i>⚠ নোটিস</i>'+xsAv(n.uid,18)+esc(xsNm(n))+' · '+xsDay(n.ts)+' '+xsTime(n.ts)+del+'</div>'+esc(n.text)+'</div>';
     }).join('')||'<p class="xs-empty">🔔 কোনো নোটিস নেই</p>';
-    body=(canPost?'':'')+'<div class="xs-list">'+list+'</div>'+(canPost?'<form class="xs-form al" data-xs-form="notice"><textarea id="xs-input" maxlength="1000" placeholder="জরুরি নোটিস লিখুন..."></textarea><button type="submit" aria-label="নোটিস দিন">📢</button></form>':'');
+    body=xsTkSwitch()+'<div class="xs-list">'+list+'</div>'+(canPost?'<form class="xs-form al" data-xs-form="notice"><textarea id="xs-input" maxlength="1000" placeholder="জরুরি নোটিস লিখুন..."></textarea><button type="submit" aria-label="নোটিস দিন">📢</button></form>':'');
   } else {
     body='<div class="xs-list">'+(XS.presence.filter(function(u){return !xsHidU(xsU(u.id))}).map(function(u){
       return '<div class="xs-row"><span class="xs-dot'+(u.online?'':' xs-off')+'"></span>'+xsAv(u.id,32)+'<b style="flex:1">'+esc((xsU(u.id)||u).name||u.name)+'</b><small>'+esc(ROLE_LABEL[u.role]||u.role)+' · '+(u.online?'অনলাইন':'শেষ দেখা '+xsTime(u.seen))+'</small></div>';
@@ -1192,7 +1280,7 @@ async function xsPushDiag(){
   function out(){o.textContent=L.join('\n')}
   function ok(t){L.push('✅ '+t);out()}function no(t){L.push('❌ '+t);out()}out();
   try{
-    if(!('Notification' in window)||!('serviceWorker' in navigator))return no('এই ব্রাউজার/অ্যাপে নোটিফিকেশন নেই [Notif:'+('Notification' in window)+' SW:'+('serviceWorker' in navigator)+' Secure:'+window.isSecureContext+']');
+    if(!('Notification' in window)||!('serviceWorker' in navigator))return no('এই ব্রাউজার/অ্যাপে নোটিফিকেশন নেই');
     var p=Notification.permission;if(p==='default'){try{p=await Notification.requestPermission()}catch(e){}}
     if(p!=='granted'){no('নোটিফিকেশনের অনুমতি নেই ('+p+')। ফোনের সেটিংস > অ্যাপ > নোটিফিকেশন চালু করুন');return}
     ok('অনুমতি দেওয়া আছে');
@@ -1243,6 +1331,7 @@ async function xsStart(u){
     xsNotify(snap,'notice');
     XS.notices=snap.docs.map(function(x){var v=x.data();return {id:x.id,uid:v.uid,label:v.label||'',text:v.text||'',ts:xsTs(v.createdAt)}}).reverse();
     if(XS.view==='notice')lsSet('xsNoticeSeen',String(Date.now()));
+    xsTickUpdate();
     xsRender();xsBadges();
   },function(){}));
   XS.unsubs.push(onSnapshot(collection(fb.fs,'presence'),function(snap){
