@@ -282,6 +282,127 @@ nav .tabs{padding-top:8px;padding-bottom:9px}
 <div id="toast" hidden></div>
 <input type="file" id="impfile" accept=".json,application/json" hidden>
 
+<style>
+/* ===== ৩-ডট মেনু ও সেটিংস ===== */
+nav#nav{display:flex;align-items:center}
+nav .tabs{flex:1;min-width:0;padding-right:2px}
+nav .nvmore{flex:none;width:42px;height:42px;margin:0 max(8px,env(safe-area-inset-right,0px)) 0 0;padding:0;border-radius:50%;display:grid;place-items:center;color:var(--muted);transition:background-color .2s ease,color .2s ease}
+nav .nvmore:active{background:var(--accent-soft);color:var(--accent)}
+.xsm-bk{position:fixed;inset:0;z-index:80;background:rgba(5,9,20,.5)}
+.xsm-top{position:fixed;left:0;right:0;top:0;z-index:81;margin:0 auto;width:min(560px,100%);background:var(--surface);border-radius:0 0 22px 22px;border:1px solid var(--line);border-top:0;box-shadow:0 14px 34px rgba(0,0,0,.28);padding:calc(env(safe-area-inset-top,0px) + 10px) 14px 14px}
+.xsm-h{display:flex;align-items:center;justify-content:space-between;padding:6px 4px 10px;font-weight:700;font-size:17px}
+.xsm-x{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:var(--muted);background:var(--surface2)}
+.xsm-it{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:13px 12px;border-radius:14px;background:var(--surface2);font-weight:600;font-size:15.5px}
+.xsm-it .ico{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);flex:none}
+.xsm-it .tx{flex:1}.xsm-it .ch{color:var(--muted);flex:none}
+.xsm-it:active{filter:brightness(.95)}
+.xsp{position:fixed;inset:0;z-index:90;background:var(--bg);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
+.xsp-h{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--surface)}
+.xsp-h b{font-size:18px}
+.xsp-b{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--surface2)}
+.xsp-c{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:16px 14px calc(28px + env(safe-area-inset-bottom,0px));max-width:560px;width:100%;margin:0 auto}
+.xsp-g{margin:0 0 6px 6px;font-size:12.5px;font-weight:700;color:var(--muted);letter-spacing:.2px}
+.xsp-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden;margin-bottom:20px;box-shadow:var(--shadow)}
+.xsp-r{display:flex;align-items:center;gap:12px;padding:14px 14px;border-top:1px solid var(--line)}
+.xsp-r:first-child{border-top:0}
+.xsp-r .tt{flex:1;min-width:0}.xsp-r .tt b{display:block;font-size:15px;font-weight:600}.xsp-r .tt small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px;line-height:1.35}
+.xsp-r.dis{opacity:.45;pointer-events:none}
+.xsp-sw{width:48px;height:28px;border-radius:99px;background:var(--line);position:relative;flex:none;transition:background-color .2s ease}
+.xsp-sw i{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s ease}
+.xsp-sw.on{background:var(--accent)}.xsp-sw.on i{transform:translateX(20px)}
+.xsp-seg{display:flex;gap:4px;background:var(--surface2);padding:4px;border-radius:12px;margin:0 14px 14px}
+.xsp-seg button{flex:1;padding:9px 4px;border-radius:9px;font-size:14px;font-weight:600;color:var(--muted)}
+.xsp-seg button.on{background:var(--accent);color:var(--accent-fg)}
+.xsp-ft{text-align:center;color:var(--muted);font-size:12px;margin-top:4px}
+@media (prefers-reduced-motion:no-preference){
+.xsm-bk{animation:xsmFade .2s ease-out}.xsm-top{animation:xsmDown .3s cubic-bezier(.2,.8,.2,1)}.xsp{animation:xsmSide .3s cubic-bezier(.2,.8,.2,1)}
+@keyframes xsmFade{from{opacity:0}to{opacity:1}}
+@keyframes xsmDown{from{transform:translateY(-100%)}to{transform:none}}
+@keyframes xsmSide{from{transform:translateX(100%)}to{transform:none}}}
+body.na-sheet .sh,body.na-sheet #xs-panel,body.na-sheet .xsm-bk,body.na-sheet .xsm-top,body.na-sheet .xsp{animation:none!important}
+body.na-date .dchip.on.gl-pop small,body.na-date .dchip.on.gl-pop b,body.na-date #dtot.gl-swap span,body.na-date #main>.in.gl-vr,body.na-date #main>.in.gl-vl{animation:none!important}
+body.na-date .gl-dpill{transition:none!important}
+body.na-all *:not(.xs-tk-in),body.na-all *::before,body.na-all *::after{animation:none!important;transition:none!important}
+</style>
+<script>
+/* অ্যানিমেশন সেটিংস (সংরক্ষিত থাকে) */
+var XSP=(function(){
+  var D={all:false,page:false,sub:false,date:true,sheet:true,glass:'mid'},o={};
+  try{o=JSON.parse(localStorage.getItem('xsPrefs')||'{}')||{}}catch(e){}
+  for(var k in D)if(!(k in o))o[k]=D[k];
+  return o;
+})();
+var XS_GP={slow:{k:.06,d:.82},mid:{k:.085,d:.8},fast:{k:.2,d:.62}};
+function xsApplyPrefs(){
+  var c=document.body.classList;
+  c.toggle('na-all',!!XSP.all);c.toggle('na-sheet',XSP.all||!XSP.sheet);c.toggle('na-date',XSP.all||!XSP.date);
+  if(window.xsGlassSet)window.xsGlassSet(XS_GP[XSP.glass]||XS_GP.mid);
+}
+function xsSavePrefs(){try{localStorage.setItem('xsPrefs',JSON.stringify(XSP))}catch(e){}}
+function xsPageAnim(){return !XSP.all&&XSP.page}
+function xsSubAnim(){return !XSP.all&&XSP.sub}
+document.addEventListener('DOMContentLoaded',xsApplyPrefs);
+(function(){
+  var SV=function(p,s){return '<svg width="'+(s||22)+'" height="'+(s||22)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>'};
+  var GEAR='<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>';
+  var X='<path d="M6 6l12 12M18 6L6 18"/>',BACK='<path d="M15 5l-7 7 7 7"/>',CH='<path d="M9 5l7 7-7 7"/>';
+  window.xsDots=SV('<circle cx="12" cy="5" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="19" r="1.3" fill="currentColor"/>',22);
+  var menu=null,page=null;
+  function closeMenu(){if(menu){menu.bk.remove();menu.el.remove();menu=null}}
+  function openMenu(){
+    if(menu)return;
+    var bk=document.createElement('div');bk.className='xsm-bk';
+    var el=document.createElement('div');el.className='xsm-top';el.setAttribute('role','dialog');el.setAttribute('aria-label','মেনু');
+    el.innerHTML='<div class="xsm-h"><span>মেনু</span><button type="button" class="xsm-x" data-xsm="close" aria-label="বন্ধ করুন">'+SV(X,18)+'</button></div>'+
+      '<button type="button" class="xsm-it" data-xsm="settings"><span class="ico">'+SV(GEAR,20)+'</span><span class="tx">সেটিংস</span><span class="ch">'+SV(CH,18)+'</span></button>'+
+      '<button type="button" class="xsm-it" data-xsm="info" style="margin-top:8px"><span class="ico">'+SV('<path d="M16 20v-1a4 4 0 00-4-4H8a4 4 0 00-4 4v1M10 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM15 8h6M15 12h6M17 16h4"/>',20)+'</span><span class="tx">সবার তথ্য</span><span class="ch">'+SV(CH,18)+'</span></button>';
+    document.body.appendChild(bk);document.body.appendChild(el);menu={bk:bk,el:el};
+    bk.addEventListener('click',closeMenu);
+  }
+  function sw(k,t,s,dis){
+    return '<div class="xsp-r'+(dis?' dis':'')+'"><div class="tt"><b>'+t+'</b><small>'+s+'</small></div><button type="button" class="xsp-sw'+(XSP[k]?' on':'')+'" data-xsp="'+k+'" role="switch" aria-checked="'+(XSP[k]?'true':'false')+'" aria-label="'+t+'"><i></i></button></div>';
+  }
+  function body(){
+    var a=XSP.all,h='';
+    h+='<div class="xsp-g">অ্যানিমেশন</div><div class="xsp-card">'+
+      sw('all','সব অ্যানিমেশন বন্ধ','অ্যাপ হ্যাং বা গ্লিচ করলে এটি চালু করুন',false)+
+      sw('page','ট্যাব বদলের স্লাইড','নিচের ট্যাব বদলালে পাশে সরে যাওয়ার অ্যানিমেশন',a)+
+      sw('sub','শিট ও উপ-পেজের স্লাইড','জমা, মিল, বাজার, হিসাব, তথ্য বদলালে স্লাইড',a)+
+      sw('date','তারিখ বদলের অ্যানিমেশন','এন্ট্রিতে তারিখ বদলালে পিল ও সংখ্যার নড়াচড়া',a)+
+      sw('sheet','মেনু ও শিট খোলার অ্যানিমেশন','নিচ বা ওপর থেকে পেজ ও মেনু নেমে আসা',a)+'</div>';
+    h+='<div class="xsp-g">লিকুইড গ্লাস</div><div class="xsp-card"><div class="xsp-r"><div class="tt"><b>গ্লাসের গতি</b><small>ট্যাপ করলে গ্লাস কত দ্রুত যাবে। টেনে নিলে সবসময় আঙুলের সাথে চলে।</small></div></div><div class="xsp-seg" role="radiogroup" aria-label="গ্লাসের গতি">'+
+      [['slow','ধীর'],['mid','মাঝারি'],['fast','দ্রুত']].map(function(g){return '<button type="button" data-xsg="'+g[0]+'" class="'+(XSP.glass===g[0]?'on':'')+'" role="radio" aria-checked="'+(XSP.glass===g[0])+'">'+g[1]+'</button>'}).join('')+'</div></div>';
+    h+='<div class="xsp-ft">আরও সেটিংস শীঘ্রই যোগ হবে</div>';
+    return h;
+  }
+  function infoBody(){
+    try{var b=cur();if(!b)return '<div class="card empty"><h3>কোনো খাতা নেই</h3><p>আগে একটা খাতা খুলুন।</p></div>';return infoHtml(b,editable(b))}catch(e){return '<div class="card empty"><h3>তথ্য দেখা যাচ্ছে না</h3></div>'}
+  }
+  function openPage(title){
+    closeMenu();if(page)return;
+    page=document.createElement('div');page.className='xsp';page.setAttribute('role','dialog');page.setAttribute('aria-label',title);
+    page.innerHTML='<div class="xsp-h"><button type="button" class="xsp-b" data-xsp-back aria-label="পেছনে">'+SV(BACK,22)+'</button><b>'+title+'</b></div><div class="xsp-c" id="xsp-c">'+(title==='সেটিংস'?body():infoBody())+'</div>';
+    document.body.appendChild(page);
+  }
+  function openSettings(){openPage('সেটিংস')}
+  function closeSettings(){if(page){page.remove();page=null}}
+  document.addEventListener('click',function(e){
+    var t=e.target.closest&&e.target.closest('[data-more],[data-xsm],[data-xsp],[data-xsg],[data-xsp-back]');if(!t)return;
+    if(t.hasAttribute('data-more'))return openMenu();
+    var m=t.getAttribute('data-xsm');
+    if(m==='close')return closeMenu();
+    if(m==='settings')return openSettings();
+    if(m==='info')return openPage('সবার তথ্য');
+    if(t.hasAttribute('data-xsp-back'))return closeSettings();
+    var k=t.getAttribute('data-xsp');
+    if(k){XSP[k]=!XSP[k];xsSavePrefs();xsApplyPrefs();var c=document.getElementById('xsp-c');if(c){var s=c.scrollTop;c.innerHTML=body();c.scrollTop=s}return}
+    var g=t.getAttribute('data-xsg');
+    if(g){XSP.glass=g;xsSavePrefs();xsApplyPrefs();var c2=document.getElementById('xsp-c');if(c2){var s2=c2.scrollTop;c2.innerHTML=body();c2.scrollTop=s2}}
+  });
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(page)closeSettings();else closeMenu()}});
+})();
+</script>
+
 <script>
 /* পানির গ্লাস ট্যাব (নিচের বার ও ওপরের জমা/মিল/বাজার/হিসাব/তথ্য) + তারিখ বদলের অ্যানিমেশন */
 (function(){
@@ -289,6 +410,7 @@ var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').mat
 var NS='http://www.w3.org/2000/svg';
 /* গতি: ছোট সংখ্যা = ধীর। ডেমোর চেয়ে ধীর করা হয়েছে */
 var K={k:.085,damp:.8,dk:.5,dd:.5,trail:.14,wid:.25,up:.08,upD:.7,down:.05,downD:.72};
+window.xsGlassSet=function(p){if(p){K.k=p.k;K.damp=p.d}};if(window.XSP&&window.XS_GP){var __gp=XS_GP[XSP.glass];if(__gp){K.k=__gp.k;K.damp=__gp.d}}
 var ST={},INS={},raf=0,acc=0,last=0,T=0,F={};
 var G={prev:{}};
 function filt(key){
@@ -734,7 +856,7 @@ function dtotHtml(b,c){var i=S.day;return '<span>জমা <b>'+fmt(c.dayCash[i]
 function navHtml(b){
   var T=[['sum','সারসংক্ষেপ','sum'],['ent','এন্ট্রি','ent'],['grid','শিট','grid'],['bz','বাজার','cart'],['mem','সদস্য','users']],h='<div class="in gut tabs">';
   T.forEach(function(t){h+='<button data-act="tab" data-t="'+t[0]+'" class="'+(S.tab===t[0]?'on':'')+'"'+(S.tab===t[0]?' aria-current="page"':'')+'>'+ic(t[2],22)+'<span>'+t[1]+'</span></button>'});
-  return h+'</div>';
+  return h+'</div><button type="button" class="nvmore" data-more aria-label="মেনু">'+(window.xsDots||'⋮')+'</button>';
 }
 function mainHtml(b){
   var h='<div class="in gut">';
@@ -780,11 +902,11 @@ function entHtml(b,c){
 }
 function cellTxt(c){return c.s==='h'?'H'+fmt(c.a):c.s==='p'?'H'+fmt(c.a)+'P':fmt(c.a)}
 function gridHtml(b,c){
+  if(S.grid==='info')S.grid='dep';
   var dep=S.grid==='dep',ed=editable(b),t=todayIdx(b);
-  var h='<div class="seg2" role="tablist"><button class="'+(dep?'on':'')+'" data-act="grid" data-g="dep">জমা</button><button class="'+(S.grid==='meal'?'on':'')+'" data-act="grid" data-g="meal">মিল</button><button class="'+(S.grid==='bz'?'on':'')+'" data-act="grid" data-g="bz">বাজার</button><button class="'+(S.grid==='st'?'on':'')+'" data-act="grid" data-g="st">হিসাব</button><button class="'+(S.grid==='info'?'on':'')+'" data-act="grid" data-g="info">তথ্য</button></div>';
+  var h='<div class="seg2" role="tablist"><button class="'+(dep?'on':'')+'" data-act="grid" data-g="dep">জমা</button><button class="'+(S.grid==='meal'?'on':'')+'" data-act="grid" data-g="meal">মিল</button><button class="'+(S.grid==='bz'?'on':'')+'" data-act="grid" data-g="bz">বাজার</button><button class="'+(S.grid==='st'?'on':'')+'" data-act="grid" data-g="st">হিসাব</button></div>';
   if(S.grid==='bz')return h+bzSheetGrid(b,c,ed);
   if(S.grid==='st')return h+stlHtml(b,c);
-  if(S.grid==='info')return h+infoHtml(b,ed);
   if(!b.members.length)return h+'<div class="card empty"><h3>কোনো সদস্য নেই</h3><p>সদস্য ট্যাব থেকে নাম যোগ করুন।</p></div>';
   h+='<div class="gridwrap"><table class="g"><thead><tr><th class="nm">নাম</th>';
   for(var i=0;i<b.days;i++){var d=dayDate(b,i);h+='<th data-d="'+i+'"'+(i===t?' class="tdy"':'')+'>'+d.getDate()+'<br>'+MON[d.getMonth()]+'</th>'}
@@ -1426,11 +1548,11 @@ function xsSlideGo(snap,el){
   render=function(){
     var m=document.getElementById('main'),snap=null,sub=false,dir=1,slideTab=false;
     if(__slide)xsSlideEnd();
-    if(false&&m&&S&&S.user&&S.loaded&&__tabLastTab!==null&&!xsReduce()){
+    if((xsPageAnim()||xsSubAnim())&&m&&S&&S.user&&S.loaded&&__tabLastTab!==null&&!xsReduce()){
       var nk=S.tab+'|'+S.active;
-      if(S.tab!==__tabLastTab&&S.active===__tabLast.split('|')[1]){
+      if(xsPageAnim()&&S.tab!==__tabLastTab&&S.active===__tabLast.split('|')[1]){
         slideTab=true;dir=XS_TABS.indexOf(S.tab)>=XS_TABS.indexOf(__tabLastTab)?1:-1;
-      }else if(S.tab==='grid'&&__tabLastTab==='grid'&&S.grid!==__gridLast&&nk===__tabLast){
+      }else if(xsSubAnim()&&S.tab==='grid'&&__tabLastTab==='grid'&&S.grid!==__gridLast&&nk===__tabLast){
         sub=true;dir=XS_GRIDS.indexOf(S.grid)>=XS_GRIDS.indexOf(__gridLast)?1:-1;
       }
       if(slideTab||sub)snap=xsSnap(m,sub,dir);
