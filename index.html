@@ -1192,7 +1192,7 @@ async function xsPushDiag(){
   function out(){o.textContent=L.join('\n')}
   function ok(t){L.push('✅ '+t);out()}function no(t){L.push('❌ '+t);out()}out();
   try{
-    if(!('Notification' in window)||!('serviceWorker' in navigator))return no('এই ব্রাউজার/অ্যাপে নোটিফিকেশন নেই');
+    if(!('Notification' in window)||!('serviceWorker' in navigator))return no('এই ব্রাউজার/অ্যাপে নোটিফিকেশন নেই [Notif:'+('Notification' in window)+' SW:'+('serviceWorker' in navigator)+' Secure:'+window.isSecureContext+']');
     var p=Notification.permission;if(p==='default'){try{p=await Notification.requestPermission()}catch(e){}}
     if(p!=='granted'){no('নোটিফিকেশনের অনুমতি নেই ('+p+')। ফোনের সেটিংস > অ্যাপ > নোটিফিকেশন চালু করুন');return}
     ok('অনুমতি দেওয়া আছে');
