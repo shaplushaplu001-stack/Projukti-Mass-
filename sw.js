@@ -1,9 +1,9 @@
 // অফলাইনে অ্যাপ খোলার জন্য ফাইল জমিয়ে রাখে। হিসাবের ডেটা রাখে Firestore নিজে।
-var CACHE = 'mess-hisab-v15';
+var CACHE = 'mess-hisab-v16';
 var SHELL = ['./', './index.html', './firebase-config.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 var HOSTS = [self.location.hostname, 'www.gstatic.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 self.addEventListener('install', function (e) {
-  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
+  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL.map(function (u) { return new Request(u, { cache: 'reload' }); })); }).then(function () { return self.skipWaiting(); }));
 });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (ks) {
@@ -13,6 +13,16 @@ self.addEventListener('activate', function (e) {
 self.addEventListener('fetch', function (e) {
   var r = e.request, u = new URL(r.url);
   if (r.method !== 'GET' || HOSTS.indexOf(u.hostname) < 0) return;
+  // অ্যাপের নিজের পেজ ও কোড: আগে নেট থেকে নতুনটা, নেট না থাকলে জমানোটা
+  if (u.hostname === self.location.hostname && (r.mode === 'navigate' || /\.(html|js|webmanifest)$/.test(u.pathname) || u.pathname.endsWith('/'))) {
+    e.respondWith(caches.open(CACHE).then(function (c) {
+      return fetch(r, { cache: 'no-store' }).then(function (res) {
+        if (res && res.ok) c.put(r, res.clone());
+        return res;
+      }).catch(function () { return c.match(r).then(function (hit) { return hit || c.match('./index.html'); }); });
+    }));
+    return;
+  }
   e.respondWith(caches.open(CACHE).then(function (c) {
     return c.match(r, { ignoreSearch: false }).then(function (hit) {
       var net = fetch(r).then(function (res) {

@@ -173,7 +173,7 @@ input.bad{border-color:#ef4444!important;outline:2px solid rgba(239,68,68,.3)}
 .pill.ok{background:var(--ok-soft);color:var(--ok)}.pill.warn{background:var(--warn-soft);color:var(--warn)}.pill.bad{background:var(--bad-soft);color:var(--bad)}
 
 .ml{display:flex;align-items:center;gap:8px;padding:10px 12px 10px 14px;border-bottom:1px solid var(--line)}
-.ml:last-child{border-bottom:0} .ml.acc{flex-wrap:wrap} .uacts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;flex:1 1 100%;padding-left:46px} .uacts .btn{white-space:nowrap}
+.ml:last-child{border-bottom:0} .ml.acc{flex-wrap:wrap} .ml.acc .mn{flex:1 1 140px} .uacts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;flex:1 1 100%;padding-left:46px} .uacts .btn{white-space:nowrap}
 .ml .mn{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere}
 .uav{width:38px;height:38px;border-radius:50%;flex:none;display:grid;place-items:center;overflow:hidden;background:var(--accent-soft);color:var(--accent);font-weight:700}.uav img{width:100%;height:100%;object-fit:cover}
 .ml .ms{font-size:12px;color:var(--muted)}
@@ -650,7 +650,7 @@ function booksSheet(){
   h+='</div><div class="acts">'+(canWrite()?'<button class="btn pri" data-act="newbook">'+ic('plus',18)+' নতুন খাতা খুলুন</button>':'')+(cur()&&isOwner()?'<button class="btn" data-act="settings">এই খাতার সেটিংস</button>':'')+'</div>';
   h+='<h2 class="sec">ব্যাকআপ</h2><div class="acts" style="margin-top:0"><button class="btn" data-act="expjson">সব খাতার ব্যাকআপ (JSON)</button><button class="btn" data-act="expxlsx"'+(cur()?'':' disabled')+'>এই খাতা Excel (৩ পেজ)</button>'+(isOwner()?'<button class="btn" data-act="imp">ব্যাকআপ ফেরত আনুন</button>':'')+'</div>'+
    '<p class="note">'+(S.mode==='db'?'আপনার সব হিসাব অনলাইন ডেটাবেসে জমা থাকে। ':'এখন হিসাব শুধু এই ফোনের ব্রাউজারে সেভ হচ্ছে। ')+'ডাউনলোড করা ফাইলটি গুগল ড্রাইভে রেখে দিলে আলাদা কপি থাকবে। Excel ফাইল ফোন থেকে সরাসরি গুগল ড্রাইভে সেভ করা যায়।</p>';
-  h+='<h2 class="sec">অ্যাকাউন্ট</h2><div class="acts" style="margin-top:0"><button class="btn" data-act="myprof">আমার প্রোফাইল ও ছবি</button><button class="btn" data-act="logout">'+esc(S.user||'')+' ('+(ROLE[S.role]||'')+') · লগআউট</button></div>';
+  h+='<h2 class="sec">অ্যাকাউন্ট</h2><div class="acts" style="margin-top:0"><button class="btn" data-act="myprof">আমার প্রোফাইল ও ছবি</button><button class="btn" data-act="logout">'+esc(S.user||'')+' ('+(ROLE[S.role]||'')+') · লগআউট</button></div><p class="dim" style="font-size:12px;margin-top:10px">অ্যাপ ভার্সন: v16</p>';
   return shell('আমার খাতা',h);
 }
 function phField(src,lbl){S.photoTmp=null;return '<label class="fl">'+(lbl||'ম্যানেজারের ছবি')+'</label><div class="phw">'+(src?'<img id="ph-pv" src="'+esc(src)+'" alt="">':'<span class="ph0" id="ph-pv">👤</span>')+'<button type="button" class="btn sm" data-act="photo">ছবি বাছুন</button><input type="file" id="ph-f" accept="image/*" hidden></div>'}
