@@ -8,7 +8,13 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font-size:14px;padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}img{max-width:100%}[hidden]{display:none!important}</style>
+<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font-size:14px;padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}img{max-width:100%}[hidden]{display:none!important}.stl td.nm,.stl th.nm{text-align:left}
+.stl .tot td{font-weight:700;border-top:2px solid var(--line)}
+.inf{padding:12px 14px;margin-bottom:10px}
+.inf h4{margin:0 0 4px;font-size:16px}
+.inf .row2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+@media(max-width:420px){.inf .row2{grid-template-columns:1fr}}
+</style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap">
@@ -126,8 +132,8 @@ table{border-collapse:separate;border-spacing:0;width:100%}
 .g tfoot td{position:sticky;bottom:0;background:var(--surface2);font-weight:700;padding:8px 4px;z-index:2}
 .g tfoot td.nm{z-index:4}
 
-.seg2{display:inline-flex;background:var(--surface2);border-radius:10px;padding:3px;margin-bottom:10px}
-.seg2 button{padding:6px 16px;border-radius:8px;font-weight:600;font-size:14px;color:var(--muted)}
+.seg2{display:inline-flex;max-width:100%;overflow-x:auto;background:var(--surface2);border-radius:10px;padding:3px;margin-bottom:10px}
+.seg2 button{padding:6px 12px;white-space:nowrap;border-radius:8px;font-weight:600;font-size:14px;color:var(--muted)}
 .seg2 button.on{background:var(--surface);color:var(--fg);box-shadow:var(--shadow)}
 
 .ent{overflow:hidden}
@@ -182,7 +188,7 @@ input.bad{border-color:#ef4444!important;outline:2px solid rgba(239,68,68,.3)}
 .addrow{display:flex;gap:8px;margin-bottom:12px}
 .addrow input{flex:1;min-width:0}
 
-input[type=text],input[type=email],input[type=number],input[type=date],input[type=password]{height:44px;width:100%;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:0 12px;font-size:16px}
+input[type=text],input[type=tel],input[type=email],input[type=number],input[type=date],input[type=password]{height:44px;width:100%;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:0 12px;font-size:16px}
 input:focus{border-color:var(--accent);outline:2px solid var(--accent-soft)}
 label.fl{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:12px 0 5px}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -554,8 +560,10 @@ function entHtml(b,c){
 function cellTxt(c){return c.s==='h'?'H'+fmt(c.a):c.s==='p'?'H'+fmt(c.a)+'P':fmt(c.a)}
 function gridHtml(b,c){
   var dep=S.grid==='dep',ed=editable(b),t=todayIdx(b);
-  var h='<div class="seg2" role="tablist"><button class="'+(dep?'on':'')+'" data-act="grid" data-g="dep">জমা</button><button class="'+(S.grid==='meal'?'on':'')+'" data-act="grid" data-g="meal">মিল</button><button class="'+(S.grid==='bz'?'on':'')+'" data-act="grid" data-g="bz">বাজার</button></div>';
+  var h='<div class="seg2" role="tablist"><button class="'+(dep?'on':'')+'" data-act="grid" data-g="dep">জমা</button><button class="'+(S.grid==='meal'?'on':'')+'" data-act="grid" data-g="meal">মিল</button><button class="'+(S.grid==='bz'?'on':'')+'" data-act="grid" data-g="bz">বাজার</button><button class="'+(S.grid==='st'?'on':'')+'" data-act="grid" data-g="st">হিসাব</button><button class="'+(S.grid==='info'?'on':'')+'" data-act="grid" data-g="info">তথ্য</button></div>';
   if(S.grid==='bz')return h+bzSheetGrid(b,c,ed);
+  if(S.grid==='st')return h+stlHtml(b,c);
+  if(S.grid==='info')return h+infoHtml(b,ed);
   if(!b.members.length)return h+'<div class="card empty"><h3>কোনো সদস্য নেই</h3><p>সদস্য ট্যাব থেকে নাম যোগ করুন।</p></div>';
   h+='<div class="gridwrap"><table class="g"><thead><tr><th class="nm">নাম</th>';
   for(var i=0;i<b.days;i++){var d=dayDate(b,i);h+='<th data-d="'+i+'"'+(i===t?' class="tdy"':'')+'>'+d.getDate()+'<br>'+MON[d.getMonth()]+'</th>'}
@@ -575,6 +583,51 @@ function gridHtml(b,c){
   h+=dep?'<td>'+fmt(c.cash)+'</td><td>'+fmt(c.paid)+'</td><td>'+fmt(c.due)+'</td>':'<td>'+fmt(c.meals)+'</td>';
   h+='</tr></tfoot></table></div>'+sumBlock(c)+'<p class="hint">যেকোনো ঘরে ট্যাপ করে সংখ্যা বদলান। হলুদ ঘর বাকি (H), সবুজ ঘর পরে শোধ করা (H…P)।</p>';
   return h;
+}
+/* ---------- ৪নং শিট: শেষ হিসাব (কে কত দেবে / পাবে) ---------- */
+function ceil10(x){return Math.ceil(Math.round(x*100)/100/10-1e-9)*10}
+function floor10(x){return Math.floor(Math.round(x*100)/100/10+1e-9)*10}
+function stl(b,c){
+  var N=b.members.length,diff=Math.round((c.spent-c.all)*100)/100,def=diff>0,amt=Math.abs(diff);
+  var raw=N?amt/N:0,share=amt<0.005?0:(def?ceil10(raw):floor10(raw));
+  var rows=c.mem.map(function(r){var owe=Math.max(0,r.due-r.paid),net=owe+(def?share:-share);return {m:r.m,owe:owe,share:share,net:net}});
+  var tOwe=0,tShare=share*N,tNet=0;rows.forEach(function(r){tOwe+=r.owe;tNet+=r.net});
+  return {N:N,def:def,amt:amt,raw:raw,share:share,rows:rows,tOwe:tOwe,tShare:tShare,tNet:tNet,extra:Math.round(Math.abs(tShare-amt)*100)/100};
+}
+function stlHtml(b,c){
+  if(!b.members.length)return '<div class="card empty"><h3>কোনো সদস্য নেই</h3><p>সদস্য ট্যাব থেকে নাম যোগ করুন।</p></div>';
+  var x=stl(b,c),zero=x.amt<0.005,lbl=zero?'ঘাটতি/বাড়তি নেই':x.def?'ঘাটতি (বাজার বেশি)':'বাড়তি (টাকা বেশি উঠেছে)';
+  var h='<div class="card tw"><table class="mt"><tbody>'+
+   '<tr><td>মোট টাকা উঠেছে, বাকি সহ</td><td><b>'+fmt(c.all)+'</b></td></tr>'+
+   '<tr><td>মোট বাজার</td><td><b>'+fmt(c.spent)+'</b></td></tr>'+
+   '<tr><td>'+lbl+'</td><td><b class="'+(x.def?'due':'okc')+'">'+fmt(x.amt)+'</b></td></tr>'+
+   '<tr><td>সদস্য সংখ্যা</td><td><b>'+x.N+'</b></td></tr>'+
+   (zero?'':'<tr><td>জনপ্রতি সমান ভাগ</td><td><b>'+fmt(x.raw)+'</b></td></tr><tr><td>'+(x.def?'১০ টাকায় উপরে ধরে জনপ্রতি':'১০ টাকায় নিচে ধরে জনপ্রতি ফেরত')+'</td><td><b>'+fmt(x.share)+'</b></td></tr>')+
+   '</tbody></table></div>';
+  h+='<div class="gridwrap" style="margin-top:12px"><table class="g stl"><thead><tr><th class="nm" style="min-width:34px">S/L</th><th style="min-width:110px;text-align:left">নাম</th><th>বাকি</th><th>'+(x.def?'ঘাটতির ভাগ':'ফেরত')+'</th><th>দিতে হবে / পাবে</th></tr></thead><tbody>';
+  x.rows.forEach(function(r,i){
+    var cls=r.net>0?'due':r.net<0?'okc':'',txt=r.net>0?'দেবে '+fmt(r.net):r.net<0?'পাবে '+fmt(-r.net):'০';
+    h+='<tr><td class="nm" style="min-width:34px">'+(i+1)+'</td><td style="text-align:left;padding:8px;white-space:normal">'+esc(r.m.name)+'</td><td class="'+(r.owe?'due':'')+'">'+fmt(r.owe)+'</td><td>'+(r.share?(x.def?'':'-')+fmt(r.share):'০')+'</td><td class="'+cls+'"><b>'+txt+'</b></td></tr>';
+  });
+  h+='</tbody><tfoot><tr><td class="nm"></td><td style="text-align:left">Total</td><td>'+fmt(x.tOwe)+'</td><td>'+fmt(x.tShare)+'</td><td>'+(x.tNet>=0?'দেবে ':'পাবে ')+fmt(Math.abs(x.tNet))+'</td></tr></tfoot></table></div>';
+  if(!zero)h+='<div class="card tw" style="margin-top:12px"><table class="mt"><tbody><tr><td>'+(x.def?'১০ টাকায় মেলাতে বাড়তি উঠছে (মোট)':'১০ টাকায় মেলাতে ফান্ডে রয়ে যাচ্ছে (মোট)')+'</td><td><b>'+fmt(x.extra)+'</b></td></tr></tbody></table></div>';
+  h+='<p class="hint">মোট উঠেছে = জমা + বাকি (H) + শোধ (P)। বাজার বেশি হলে ঘাটতি সবাই সমান ভাগ করে নেবে, ১০ টাকার পরের ধাপে উঠিয়ে (৭.৫ → ১০, ৯৮ → ১০০, ২৬০ → ২৬০)। টাকা বেশি উঠলে সমান ভাগে ফেরত যাবে, ১০ টাকায় নিচে ধরে। নিজের বাকি থাকলে (বাকি − শোধ) ভাগের সাথে যোগ হয়ে শেষ অঙ্ক আসে। সদস্য যোগ বা মুছলে এই তালিকা নিজে নিজে বদলে যায়।</p>';
+  return h;
+}
+/* ---------- ৫নং শিট: সদস্যের তথ্য ---------- */
+var INFO_F=[['dept','ডিপার্টমেন্ট','text',''],['mob','নিজের মোবাইল নম্বর','tel','tel'],['gname','অভিভাবকের নাম','text',''],['gmob','অভিভাবকের নম্বর','tel','tel'],['addr','ঠিকানা / অন্য তথ্য','text','']];
+function infoHtml(b,ed){
+  if(!b.members.length)return '<div class="card empty"><h3>কোনো সদস্য নেই</h3><p>সদস্য ট্যাব থেকে নাম যোগ করুন।</p></div>';
+  var h='';
+  b.members.forEach(function(m){
+    var d=(b.info&&b.info[m.id])||{};
+    h+='<div class="card inf"><h4>'+esc(m.name)+'</h4><div class="row2">';
+    INFO_F.forEach(function(f){
+      h+='<div><label class="fl">'+f[1]+'</label><input type="'+f[2]+'"'+(f[3]?' inputmode="tel"':'')+' maxlength="80" data-info="'+f[0]+'" data-m="'+esc(m.id)+'" value="'+esc(d[f[0]]||'')+'"'+(ed?'':' disabled')+' autocomplete="off"></div>';
+    });
+    h+='</div></div>';
+  });
+  return h+'<p class="hint">ঘরে লিখলেই নিজে থেকে সেভ হয়ে যায়। নাম বদলাতে সদস্য ট্যাবে যান। নতুন খাতা খোলার সময় "আগের সদস্যদের নিয়ে" টিক দিলে এই তথ্যও সাথে যায়।</p>';
 }
 function sumBlock(c){
   var loss=c.profit<0;
@@ -717,7 +770,7 @@ function confirmSheet(d){
 /* ---------- actions ---------- */
 function bzErr(id,m){var e=$('#bz-err');if(e){e.textContent=m;e.hidden=false}document.querySelectorAll('#sheet input.bad').forEach(function(x){x.classList.remove('bad')});var f=$('#'+id);if(f){f.classList.add('bad');f.focus()}toast(m)}
 function toast(t){var e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(function(){e.hidden=true},2600)}
-function ensureMaps(b){b.dep=b.dep||{};b.meal=b.meal||{};b.bazar=b.bazar||[]}
+function ensureMaps(b){b.dep=b.dep||{};b.meal=b.meal||{};b.bazar=b.bazar||[];b.info=b.info||{}}
 function setDep(b,m,i,a,s){ensureMaps(b);if(!(a>0)){if(b.dep[m]){delete b.dep[m][i];if(!Object.keys(b.dep[m]).length)delete b.dep[m]}}else{b.dep[m]=b.dep[m]||{};b.dep[m][i]={a:a,s:s||'n'}}}
 function setMeal(b,m,i,v){ensureMaps(b);if(v==null||v===''||!isFinite(v)){if(b.meal[m]){delete b.meal[m][i];if(!Object.keys(b.meal[m]).length)delete b.meal[m]}}else{b.meal[m]=b.meal[m]||{};b.meal[m][i]=+v}}
 function refreshDay(b){var e=$('#dtot');if(e)e.innerHTML=dtotHtml(b,calc(b));var chip=$('.dchip.on');if(chip&&!chip.classList.contains('has')&&b.members.some(function(m){return (b.dep&&b.dep[m.id]&&b.dep[m.id][S.day])||(b.meal&&b.meal[m.id]&&b.meal[m.id][S.day]!=null)}))chip.classList.add('has')}
@@ -785,6 +838,10 @@ document.addEventListener('change',function(e){
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&S.sheet)closeSheet()});
 document.addEventListener('input',function(e){
   var t=e.target,b=cur();
+  if(t.dataset&&t.dataset.info&&b){
+    if(!editable(b))return;
+    b.info=b.info||{};var mi=t.dataset.m;b.info[mi]=b.info[mi]||{};b.info[mi][t.dataset.info]=String(t.value).slice(0,80);touch(b);return;
+  }
   if(t.dataset&&t.dataset.in&&b){
     if(!editable(b))return;
     var m=t.dataset.m,i=S.day,v=t.value;
@@ -837,7 +894,7 @@ document.addEventListener('submit',function(e){
     if(!start){toast('শুরুর তারিখ দিন');return}
     var days=Math.max(1,Math.min(62,Math.round(num($('#nb-d').value))||15)),cp=$('#nb-c')&&$('#nb-c').checked,src=cur();
     var nb={id:'b'+uid(),name:name||('খাতা • '+dlFull(start)),start:start,days:days,defDep:num($('#nb-dd').value)||100,defMeal:num($('#nb-dm').value)||2.5,photo:S.photoTmp||'',closed:false,created:Date.now(),
-      members:cp&&src?src.members.map(function(m){return {id:m.id,name:m.name}}):[],dep:{},meal:{},bazar:[]};
+      members:cp&&src?src.members.map(function(m){return {id:m.id,name:m.name}}):[],info:cp&&src?clone(src.info||{}):{},dep:{},meal:{},bazar:[]};
     S.books.push(nb);sortBooks();S.active=nb.id;lsSet('mess_active',nb.id);pickDay(nb);touch(nb);S.sheet=null;S.tab='sum';render();toast('নতুন খাতা খোলা হয়েছে');
   }else if(k==='settings'){
     var nm2=$('#st-n').value.trim(),s2=$('#st-s').value;if(!nm2||!s2)return;
