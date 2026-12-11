@@ -55,6 +55,23 @@ service cloud.firestore {
       allow delete: if canManageTarget(uid);
     }
 
+    // আইডি → ইমেইল (লগইন ও পাসওয়ার্ড রিসেটের জন্য): একটা একটা করে পড়া যাবে, পুরো লিস্ট নয়
+    match /unames/{name} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if request.auth != null
+        && name.matches('^[a-z0-9._]{3,20}$')
+        && request.resource.data.keys().hasOnly(['uid','email'])
+        && request.resource.data.email is string && request.resource.data.email.size() <= 100
+        && (request.resource.data.uid == request.auth.uid
+            || (boss() && request.resource.data.uid is string && request.resource.data.email == name + '@mess.app'));
+      allow update: if request.auth != null && resource.data.uid == request.auth.uid
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid','email'])
+        && request.resource.data.email is string && request.resource.data.email.size() <= 100;
+      allow delete: if request.auth != null && (resource.data.uid == request.auth.uid || boss());
+    }
+
     // অ্যাপ সেটিংস (অটো-অনুমোদন): সবাই পড়বে, মালিক/অ্যাডমিন লিখবে
     match /settings/{id} {
       allow read: if request.auth != null;

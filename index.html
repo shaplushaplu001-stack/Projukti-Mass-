@@ -243,7 +243,7 @@ label.rem input{width:20px;height:20px;flex:none}
 
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {getAuth,setPersistence,browserLocalPersistence,browserSessionPersistence,signInWithEmailAndPassword,createUserWithEmailAndPassword,updatePassword,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getAuth,setPersistence,browserLocalPersistence,browserSessionPersistence,signInWithEmailAndPassword,createUserWithEmailAndPassword,updatePassword,onAuthStateChanged,signOut,sendPasswordResetEmail,verifyBeforeUpdateEmail} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,getDoc,onSnapshot,setDoc,deleteDoc,addDoc,query,orderBy,limitToLast,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {firebaseConfig} from "./firebase-config.js";
 (function(){
@@ -356,6 +356,12 @@ function ensureActive(){
 function pickDay(b){var t=todayIdx(b);S.day=Math.max(0,Math.min(b.days-1,t>=0&&t<b.days?t:(t<0?0:b.days-1)));gs.fresh=true}
 var ROLE_BY_EMAIL={'soikot@mess.app':'owner','mess.manager@mess.app':'manager','ragular@mess.app':'viewer'};
 var emailFor=function(id){return norm(id).replace(/\s+/g,'.')+'@mess.app'};
+var okMail=function(m){return m.length<=100&&/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(m)&&!/@mess\.app$/i.test(m)};
+var fakeMail=function(m){return !m||/@mess\.app$/i.test(m)};
+async function mailFor(id){if(id.indexOf('@')>0)return id.toLowerCase();try{var s=await getDoc(doc(fb.fs,'unames',id));if(s.exists()&&s.data().email)return String(s.data().email)}catch(e){}return emailFor(id)}
+function myUname(prof,u){return prof&&prof.uname?String(prof.uname):(fakeMail(u.email)?String(u.email||'').replace(/@mess\.app$/i,''):'')}
+function reserveMe(u,prof){var un=myUname(prof,u);if(!un)return;var r=doc(fb.fs,'unames',un);getDoc(r).then(function(s){if(!s.exists())return setDoc(r,{uid:u.uid,email:String(u.email||'').toLowerCase()})}).catch(function(){})}
+function maskMail(m){var p=m.split('@');return p[0].slice(0,2)+'***@'+p[1]}
 var adapter={doc:function(p){var parts=p.split('/');return {set:function(d){return setDoc(doc(fb.fs,parts[0],parts[1]),d)},delete:function(){return deleteDoc(doc(fb.fs,parts[0],parts[1]))}}}};
 function stopBooks(){if(unsub){unsub();unsub=null}}
 function startBooks(){
@@ -385,44 +391,64 @@ async function onUser(u){
     var role=prof.role;
     if(role!=='owner'&&role!=='admin'&&role!=='manager'&&role!=='member'&&role!=='viewer'){S.loginErr='এই অ্যাকাউন্টের ভূমিকা সঠিক নয়।';try{await signOut(fb.auth)}catch(x){}return}
     S.loginErr='';S.user=prof.name?String(prof.name):norm(String(u.email||'').replace('@mess.app','').replace(/\./g,' '));S.role=role;S.auth='in';
-    watchMe(u);startBooks();render();
+    watchMe(u);startBooks();render();reserveMe(u,prof);
+    if(fakeMail(u.email)&&!S.mailAsked){S.mailAsked=true;setTimeout(function(){if(S.user&&!S.sheet){openSheet('prof');toast('পাসওয়ার্ড ভুলে গেলে ফেরত পেতে নিজের ইমেইল যোগ করুন')}},1500)}
 }
 
 /* ---------- render ---------- */
 function loginHtml(){
   if(S.auth==='checking')return '<div class="in gut"><div class="empty"><h3>লোড হচ্ছে…</h3></div></div>';
   if(S.auth==='pending'){var pp=S.pend||{};return '<div class="in gut" style="max-width:420px"><div class="lg">'+(pp.photo?'<img class="mav" style="width:88px;height:88px;margin:0 auto 10px;display:block" src="'+esc(pp.photo)+'" alt="">':'<div class="lgi">'+ic('users',30)+'</div>')+'<h1>'+esc(pp.name||'')+'</h1><p class="dim">আপনার অ্যাকাউন্ট খোলা হয়েছে ✅<br>মালিক অনুমোদন দিলেই নিজে থেকে ভেতরে ঢুকে যাবেন। এই পেজ খোলা রাখতে পারেন।</p><button class="btn full" data-act="logout" style="margin-top:14px">লগআউট</button></div></div>'}
+  if(S.fp)return '<div class="in gut" style="max-width:420px"><div class="lg"><div class="lgi">'+ic('users',30)+'</div><h1>পাসওয়ার্ড ভুলে গেছেন</h1><p class="dim" style="margin:0 0 14px">আপনার আইডি লিখুন। অ্যাকাউন্টে যোগ করা ইমেইলে নতুন পাসওয়ার্ড বসানোর লিংক যাবে।</p>'+
+   '<form data-form="forgot"><label class="fl" for="fp-id">আইডি বা ইমেইল</label><input type="text" id="fp-id" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false">'+
+   '<p class="err" id="lg-err" role="alert" hidden></p><p class="dim" id="fp-ok" hidden style="color:#16a34a"></p><button class="btn pri full" type="submit" style="margin-top:14px">লিংক পাঠান</button></form>'+
+   '<button class="btn full" type="button" data-act="fpback" style="margin-top:10px">লগইনে ফিরে যান</button></div></div>';
   if(S.su)return '<div class="in gut" style="max-width:420px"><div class="lg"><div class="lgi">'+ic('users',30)+'</div><h1>নতুন অ্যাকাউন্ট</h1><p class="dim" style="margin:0 0 14px">নিজের নাম, ছবি আর আইডি দিয়ে অ্যাকাউন্ট খুলুন</p>'+
    '<form data-form="signup"><label class="fl" for="su-n">আপনার নাম</label><input type="text" id="su-n" maxlength="40" autocomplete="name">'+phField('')+
    '<label class="fl" for="lg-id">আইডি (ইংরেজিতে, যেমন abir)</label><input type="text" id="lg-id" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false">'+
+   '<label class="fl" for="su-em">আপনার ইমেইল (পাসওয়ার্ড ভুলে গেলে এখানে লিংক যাবে)</label><input type="email" id="su-em" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="example@gmail.com">'+
    '<label class="fl" for="lg-pw">পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)</label><input type="password" id="lg-pw" autocomplete="new-password" autocapitalize="none">'+
    '<p class="err" id="lg-err" role="alert" hidden></p><button class="btn pri full" type="submit" style="margin-top:14px">অ্যাকাউন্ট খুলুন</button></form>'+
    '<button class="btn full" type="button" data-act="sutog" style="margin-top:10px">আগে থেকেই অ্যাকাউন্ট আছে? লগইন</button></div></div>';
   return '<div class="in gut" style="max-width:420px"><div class="lg"><div class="lgi">'+ic('users',30)+'</div><h1>মেস হিসাব</h1><p class="dim" style="margin:0 0 14px">চালিয়ে যেতে লগইন করুন</p>'+
-   '<form data-form="login"><label class="fl" for="lg-id">আইডি</label><input type="text" id="lg-id" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false">'+
+   '<form data-form="login"><label class="fl" for="lg-id">আইডি বা ইমেইল</label><input type="text" id="lg-id" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false">'+
    '<label class="fl" for="lg-pw">পাসওয়ার্ড</label><input type="password" id="lg-pw" autocomplete="current-password" autocapitalize="none">'+
    '<label class="fl rem"><input type="checkbox" id="lg-rem"> লগইন সেভ রাখুন (পরের বার নিজে থেকে ঢুকবে)</label>'+
-   '<p class="err" id="lg-err" role="alert"'+(S.loginErr?'':' hidden')+'>'+esc(S.loginErr||'')+'</p><button class="btn pri full" type="submit" style="margin-top:14px">লগইন</button></form><button class="btn full" type="button" data-act="sutog" style="margin-top:10px">নতুন অ্যাকাউন্ট খুলুন</button></div></div>';
+   '<p class="err" id="lg-err" role="alert"'+(S.loginErr?'':' hidden')+'>'+esc(S.loginErr||'')+'</p><button class="btn pri full" type="submit" style="margin-top:14px">লগইন</button></form><button class="btn full" type="button" data-act="forgot" style="margin-top:10px">পাসওয়ার্ড ভুলে গেছেন?</button><button class="btn full" type="button" data-act="sutog" style="margin-top:10px">নতুন অ্যাকাউন্ট খুলুন</button></div></div>';
 }
 async function doSignup(){
-  var nm=$('#su-n').value.trim(),id=norm($('#lg-id').value),pw=$('#lg-pw').value,er=$('#lg-err'),btn=$('#main button[type=submit]'),u=null;
+  var nm=$('#su-n').value.trim(),id=norm($('#lg-id').value),em=String($('#su-em').value||'').trim().toLowerCase(),resv=false,pw=$('#lg-pw').value,er=$('#lg-err'),btn=$('#main button[type=submit]'),u=null;
   function bad(m){var e=$('#lg-err');if(e){e.textContent=m;e.hidden=false}var b2=$('#main button[type=submit]');if(b2)b2.disabled=false}
   if(!nm)return bad('আপনার নাম লিখুন');
   if(!/^[a-z0-9._]{3,20}$/.test(id))return bad('আইডি ৩–২০ অক্ষরের হবে: শুধু ইংরেজি ছোট হাতের অক্ষর, সংখ্যা, ডট বা _');
+  if(!okMail(em))return bad('নিজের সঠিক ইমেইল দিন (যেমন example@gmail.com)। ইমেইল ছাড়া অ্যাকাউন্ট খোলা যাবে না।');
   if(pw.length<6)return bad('পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের দিন');
-  btn.disabled=true;er.hidden=true;S.signingUp=true;
+  btn.disabled=true;
+  try{if((await getDoc(doc(fb.fs,'unames',id))).exists())return bad('এই আইডি আগেই কেউ নিয়েছে, অন্য আইডি দিন')}catch(e){return bad('ইন্টারনেট নেই, নেট চালু করে আবার চেষ্টা করুন')}er.hidden=true;S.signingUp=true;
   try{
     await setPersistence(fb.auth,browserLocalPersistence);
-    u=(await createUserWithEmailAndPassword(fb.auth,emailFor(id),pw)).user;
+    u=(await createUserWithEmailAndPassword(fb.auth,em,pw)).user;
+    await setDoc(doc(fb.fs,'unames',id),{uid:u.uid,email:em});resv=true;
     var st=await getDoc(doc(fb.fs,'settings','app')),auto=!st.exists()||st.data().autoApprove===true;
     await setDoc(doc(fb.fs,'users',u.uid),{name:nm,uname:id,role:'member',active:auto,status:auto?'ok':'pending',photo:S.photoTmp||'',created:serverTimestamp()});
     S.signingUp=false;S.su=false;$('#main').innerHTML='';await onUser(u);if(auto)xsStart(u);
   }catch(e){
     var c=e&&e.code||'';
+    if(resv)try{await deleteDoc(doc(fb.fs,'unames',id))}catch(x){}
     if(u)try{await u.delete()}catch(x){}
     S.signingUp=false;
-    bad(/email-already/.test(c)?'এই আইডি আগেই কেউ নিয়েছে, অন্য আইডি দিন':/network/.test(c)?'ইন্টারনেট নেই, নেট চালু করে আবার চেষ্টা করুন':'অ্যাকাউন্ট খোলা যায়নি। মালিককে নতুন নিয়ম (firestore.rules) বসাতে বলুন।');
+    bad(/email-already/.test(c)?'এই ইমেইল দিয়ে আগেই অ্যাকাউন্ট খোলা আছে। লগইন করুন বা পাসওয়ার্ড ভুলে গেলে লিংক নিন।':/invalid-email/.test(c)?'ইমেইলটা সঠিক নয়':!resv&&u&&/permission/.test(c)?'এই আইডি আগেই কেউ নিয়েছে, অন্য আইডি দিন':/network/.test(c)?'ইন্টারনেট নেই, নেট চালু করে আবার চেষ্টা করুন':'অ্যাকাউন্ট খোলা যায়নি। মালিককে নতুন নিয়ম (firestore.rules) বসাতে বলুন।');
   }
+}
+async function doForgot(){
+  var id=norm($('#fp-id').value),er=$('#lg-err'),ok=$('#fp-ok'),btn=$('#main button[type=submit]');
+  function bad(m){er.textContent=m;er.hidden=false;ok.hidden=true;btn.disabled=false}
+  if(!configured)return;if(!id)return bad('আপনার আইডি লিখুন');
+  btn.disabled=true;er.hidden=true;
+  var em=await mailFor(id);
+  if(fakeMail(em))return bad('এই আইডি পাওয়া যায়নি, অথবা এতে কোনো ইমেইল যোগ করা নেই। ওনার বা অ্যাডমিনের সাথে যোগাযোগ করুন।');
+  try{await sendPasswordResetEmail(fb.auth,em);ok.textContent='✅ '+maskMail(em)+' ঠিকানায় লিংক পাঠানো হয়েছে। ইমেইল খুলে লিংকে ক্লিক করে নতুন পাসওয়ার্ড দিন, তারপর এখানে লগইন করুন। ইনবক্সে না পেলে Spam ফোল্ডার দেখুন।';ok.hidden=false;btn.disabled=false}
+  catch(e){var c=e&&e.code||'';bad(/network/.test(c)?'ইন্টারনেট নেই, নেট চালু করে আবার চেষ্টা করুন':/too-many/.test(c)?'অনেকবার চেষ্টা হয়েছে, একটু পরে আবার করুন':'লিংক পাঠানো যায়নি, আবার চেষ্টা করুন')}
 }
 async function doLogin(){
   var id=norm($('#lg-id').value),pw=$('#lg-pw').value,rem=$('#lg-rem').checked,er=$('#lg-err'),btn=$('button[type=submit]');
@@ -431,10 +457,12 @@ async function doLogin(){
   btn.disabled=true;er.hidden=true;S.loginErr='';
   try{
     await setPersistence(fb.auth,rem?browserLocalPersistence:browserSessionPersistence);
-    await signInWithEmailAndPassword(fb.auth,emailFor(id),pw);
+    var em=await mailFor(id),fbm=emailFor(id);
+    try{await signInWithEmailAndPassword(fb.auth,em,pw)}
+    catch(e1){if(em!==fbm&&id.indexOf('@')<0&&/invalid-credential|user-not-found|wrong-password/.test(e1&&e1.code||''))await signInWithEmailAndPassword(fb.auth,fbm,pw);else throw e1}
   }catch(e){
     var c=e&&e.code||'',m='লগইন করা যায়নি, আবার চেষ্টা করুন';
-    if(/invalid-credential|wrong-password|user-not-found|invalid-email|missing-password/.test(c))m='আইডি বা পাসওয়ার্ড ঠিক নয়';
+    if(/invalid-credential|wrong-password|user-not-found|invalid-email|missing-password/.test(c))m='আইডি বা পাসওয়ার্ড ঠিক নয়। ভুলে গেলে "পাসওয়ার্ড ভুলে গেছেন?" চাপুন';
     else if(/network/.test(c))m='ইন্টারনেট নেই। প্রথমবার লগইন করতে নেট লাগে।';
     else if(/too-many/.test(c))m='অনেকবার ভুল হয়েছে, একটু পরে চেষ্টা করুন';
     var er2=$('#lg-err');if(er2){er2.textContent=m;er2.hidden=false}
@@ -661,7 +689,7 @@ function memSheet(b,d){
   var m=b.members.filter(function(x){return x.id===d.id})[0];if(!m)return '';
   return shell('নাম বদলান','<form data-form="memren"><label class="fl" for="mr-n">সদস্যের নাম</label><input type="text" id="mr-n" value="'+esc(m.name)+'" autocomplete="off" data-first><div class="acts"><button type="submit" class="btn pri">সংরক্ষণ</button></div></form>');
 }
-function profSheet(){var m=xsU(XS.me)||{};return shell('আমার প্রোফাইল','<form data-form="prof"><label class="fl" for="pf-n">নাম</label><input type="text" id="pf-n" maxlength="40" value="'+esc(m.name||S.user||'')+'" data-first>'+phField(m.photo)+'<label class="fl" for="pf-pw">নতুন পাসওয়ার্ড (বদলাতে চাইলে লিখুন)</label><input type="password" id="pf-pw" autocomplete="new-password" autocapitalize="none" placeholder="কমপক্ষে ৬ অক্ষর"><div class="acts"><button type="submit" class="btn pri">সংরক্ষণ</button></div></form>')}
+function profSheet(){var m=xsU(XS.me)||{};return shell('আমার প্রোফাইল','<form data-form="prof"><label class="fl" for="pf-n">নাম</label><input type="text" id="pf-n" maxlength="40" value="'+esc(m.name||S.user||'')+'" data-first>'+phField(m.photo)+'<label class="fl" for="pf-em">ইমেইল (পাসওয়ার্ড ভুলে গেলে এখানে লিংক যাবে)</label><input type="email" id="pf-em" autocomplete="email" autocapitalize="none" placeholder="example@gmail.com" value="'+esc(fb.auth&&fb.auth.currentUser&&!fakeMail(fb.auth.currentUser.email)?fb.auth.currentUser.email:'')+'">'+'<label class="fl" for="pf-pw">নতুন পাসওয়ার্ড (বদলাতে চাইলে লিখুন)</label><input type="password" id="pf-pw" autocomplete="new-password" autocapitalize="none" placeholder="কমপক্ষে ৬ অক্ষর"><div class="acts"><button type="submit" class="btn pri">সংরক্ষণ</button></div></form>')}
 function accHtml(){
   if(S.role!=='owner'&&S.role!=='admin')return '';
   var us=(XS.users||[]).slice().sort(function(a,b){return (a.status==='pending'?0:1)-(b.status==='pending'?0:1)});
@@ -704,7 +732,9 @@ var A={
  delbookyes:async function(){if(!isOwner())return;var b=cur(),id=b.id;S.books=S.books.filter(function(x){return x.id!==id});S.active=null;delete dirty[id];
    try{if(S.mode==='db')await dbh.doc('books/'+id).delete();else persistLocal()}catch(e){toast('মোছা যায়নি');return}
    ensureActive();S.sheet=null;render();toast('খাতা মুছে গেছে')},
- sutog:function(){S.su=!S.su;S.loginErr='';$('#main').innerHTML=loginHtml()},
+ forgot:function(){S.fp=true;S.su=false;S.loginErr='';$('#main').innerHTML=loginHtml()},
+ fpback:function(){S.fp=false;S.loginErr='';$('#main').innerHTML=loginHtml()},
+ sutog:function(){S.fp=false;S.su=!S.su;S.loginErr='';$('#main').innerHTML=loginHtml()},
  myprof:function(){openSheet('prof')},
  uok:function(t){xsUser(t.dataset.u,{active:true,status:'ok'})},
  uadm:function(t){if(XS.role!=='owner')return;var u=xsU(t.dataset.u);if(!u)return;if(u.role==='admin'){xsUser(u.id,{role:'member'});return}openSheet('confirm',{title:'অ্যাডমিন করবেন?',text:(u.name||'')+' আপনার মতোই সব কাজ করতে পারবে, শুধু আপনাকে বা অন্য অ্যাডমিনকে কিক করতে বা অ্যাডমিন দিতে পারবে না।',yes:'uadmyes',label:'হ্যাঁ, অ্যাডমিন করুন',id:u.id})},
@@ -713,7 +743,7 @@ var A={
  ukick:function(t){var u=xsU(t.dataset.u)||{};openSheet('confirm',{title:u.status==='pending'?'অনুরোধ বাতিল করবেন?':'কিক করবেন?',text:(u.name||'')+' আর অ্যাপে ঢুকতে পারবে না। চাইলে পরে ফিরিয়ে আনতে পারবেন।',yes:'ukickyes',label:'হ্যাঁ',id:t.dataset.u})},
  ukickyes:function(t){xsUser(t.dataset.id,{active:false,status:'kicked'});S.sheet=null;render()},
  udel:function(t){var u=xsU(t.dataset.u)||{};openSheet('confirm',{title:'অ্যাকাউন্ট মুছবেন?',text:(u.name||'')+(u.uname?' (@'+u.uname+')':'')+'-এর অ্যাকাউন্ট লিস্ট থেকে স্থায়ীভাবে মুছে যাবে, আর এই আইডি দিয়ে আর কখনো ঢোকা যাবে না।',yes:'udelyes',label:'হ্যাঁ, মুছুন',id:t.dataset.u})},
- udelyes:function(t){var id=t.dataset.id;S.sheet=null;render();deleteDoc(doc(fb.fs,'users',id)).then(function(){toast('অ্যাকাউন্ট মুছে গেছে');deleteDoc(doc(fb.fs,'presence',id)).catch(function(){})}).catch(xsErr)},
+ udelyes:function(t){var id=t.dataset.id,du=xsU(id);S.sheet=null;render();if(du&&du.uname)getDoc(doc(fb.fs,'unames',String(du.uname))).then(function(s){if(s.exists()&&s.data().uid===id)return deleteDoc(doc(fb.fs,'unames',String(du.uname)))}).catch(function(){});deleteDoc(doc(fb.fs,'users',id)).then(function(){toast('অ্যাকাউন্ট মুছে গেছে');deleteDoc(doc(fb.fs,'presence',id)).catch(function(){})}).catch(xsErr)},
  auto:function(){setDoc(doc(fb.fs,'settings','app'),{autoApprove:!XS.auto},{merge:true}).then(function(){toast('সেভ হয়েছে')}).catch(xsErr)},
  qdep:function(t){var b=cur();if(!editable(b))return;var m=t.dataset.m,o=b.dep[m]&&b.dep[m][S.day];setDep(b,m,S.day,num(b.defDep),o?o.s:'n');touch(b);render()},
  qmeal:function(t){var b=cur();if(!editable(b))return;setMeal(b,t.dataset.m,S.day,num(b.defMeal));touch(b);render()},
@@ -769,7 +799,11 @@ document.addEventListener('submit',function(e){
   var b=cur(),k=f.dataset.form;
   if(k==='login'){doLogin();return}
   if(k==='signup'){doSignup();return}
-  if(k==='prof'){var pn=$('#pf-n').value.trim(),npw=$('#pf-pw').value;if(!pn)return;
+  if(k==='forgot'){doForgot();return}
+  if(k==='prof'){var pn=$('#pf-n').value.trim(),npw=$('#pf-pw').value,cu=fb.auth.currentUser,nem=String($('#pf-em').value||'').trim().toLowerCase();if(!pn)return;
+    if(nem&&cu&&nem!==String(cu.email||'').toLowerCase()){if(!okMail(nem)){toast('ইমেইলটা সঠিক নয়');return}
+      var un=myUname(xsU(XS.me),cu);
+      verifyBeforeUpdateEmail(cu,nem).then(function(){if(un)setDoc(doc(fb.fs,'unames',un),{uid:cu.uid,email:nem}).catch(function(){});toast('📧 '+nem+' ঠিকানায় একটা লিংক গেছে। সেটায় ক্লিক করলেই ইমেইল যুক্ত হবে, তারপর আবার লগইন করুন।')}).catch(function(e){var c=e&&e.code||'';toast(/recent-login/.test(c)?'নিরাপত্তার জন্য একবার লগআউট করে আবার লগইন করুন, তারপর ইমেইল দিন':/email-already/.test(c)?'এই ইমেইল দিয়ে অন্য অ্যাকাউন্ট আছে':'ইমেইল যোগ করা যায়নি')})}
     if(npw){if(npw.length<6){toast('পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের দিন');return}
       updatePassword(fb.auth.currentUser,npw).then(function(){toast('পাসওয়ার্ড বদলে গেছে ✅')}).catch(function(e){toast(/recent-login/.test(e&&e.code||'')?'নিরাপত্তার জন্য একবার লগআউট করে আবার লগইন করুন, তারপর পাসওয়ার্ড বদলান':'পাসওয়ার্ড বদলানো যায়নি')})}var up={name:pn};if(S.photoTmp)up.photo=S.photoTmp;
     setDoc(doc(fb.fs,'users',XS.me),up,{merge:true}).then(function(){XS.name=XS.label=S.user=pn;toast('প্রোফাইল সেভ হয়েছে')}).catch(xsErr);S.sheet=null;render();return}
@@ -1079,7 +1113,7 @@ function xsBeat(){
 function xsStop(){
   XS.unsubs.forEach(function(f){try{f()}catch(e){}});XS.unsubs=[];
   if(XS.hb){clearInterval(XS.hb);XS.hb=null}if(XS.pt){clearInterval(XS.pt);XS.pt=null}
-  XS.me=null;XS.view=null;XS.users=[];XS.pn=null;XS.chat=[];XS.notices=[];XS.presence=[];XS.online=[];
+  XS.me=null;XS.view=null;XS.users=[];XS.resv=false;XS.pn=null;XS.chat=[];XS.notices=[];XS.presence=[];XS.online=[];
   var bar=document.getElementById('xs-bar');if(bar)bar.hidden=true;
   xsRender();
 }
@@ -1109,6 +1143,7 @@ async function xsStart(u){
   xsBeat();
   XS.unsubs.push(onSnapshot(collection(fb.fs,'users'),function(snap){
     XS.users=snap.docs.map(function(x){var v=x.data();v.id=x.id;return v});
+    if((XS.role==='owner'||XS.role==='admin')&&!XS.resv){XS.resv=true;XS.users.forEach(function(v){if(!v.uname)return;var r=doc(fb.fs,'unames',String(v.uname));getDoc(r).then(function(s){if(!s.exists())return setDoc(r,{uid:v.id,email:emailFor(v.uname)})}).catch(function(){})})}
     var pn=XS.users.filter(function(x){return x.status==='pending'&&!x.active}).length;
     if((XS.role==='owner'||XS.role==='admin')&&XS.pn!=null&&pn>XS.pn){toast('নতুন অ্যাকাউন্ট অনুমোদনের অপেক্ষায় — সদস্য ট্যাব দেখুন');xsSnd('recv')}
     XS.pn=pn;var mb=document.getElementById('xs-mebtn');if(mb)mb.innerHTML=xsAv(XS.me,20)+'আমি';
