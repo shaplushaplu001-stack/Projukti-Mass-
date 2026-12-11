@@ -585,14 +585,15 @@ function gridHtml(b,c){
   return h;
 }
 /* ---------- ৪নং শিট: শেষ হিসাব (কে কত দেবে / পাবে) ---------- */
-function ceil10(x){return Math.ceil(Math.round(x*100)/100/10-1e-9)*10}
-function floor10(x){return Math.floor(Math.round(x*100)/100/10+1e-9)*10}
+function stp(x){return 5}
+function ceil10(x){var k=stp(x);return Math.ceil(Math.round(x*100)/100/k-1e-9)*k}
+function floor10(x){var k=stp(x);return Math.floor(Math.round(x*100)/100/k+1e-9)*k}
 function stl(b,c){
   var N=b.members.length,diff=Math.round((c.spent-c.all)*100)/100,def=diff>0,amt=Math.abs(diff);
   var raw=N?amt/N:0,share=amt<0.005?0:(def?ceil10(raw):floor10(raw));
   var rows=c.mem.map(function(r){var owe=Math.max(0,r.due-r.paid),net=owe+(def?share:-share);return {m:r.m,owe:owe,share:share,net:net}});
   var tOwe=0,tShare=share*N,tNet=0;rows.forEach(function(r){tOwe+=r.owe;tNet+=r.net});
-  return {N:N,def:def,amt:amt,raw:raw,share:share,rows:rows,tOwe:tOwe,tShare:tShare,tNet:tNet,extra:Math.round(Math.abs(tShare-amt)*100)/100};
+  return {step:stp(raw),N:N,def:def,amt:amt,raw:raw,share:share,rows:rows,tOwe:tOwe,tShare:tShare,tNet:tNet,extra:Math.round(Math.abs(tShare-amt)*100)/100};
 }
 function stlHtml(b,c){
   if(!b.members.length)return '<div class="card empty"><h3>কোনো সদস্য নেই</h3><p>সদস্য ট্যাব থেকে নাম যোগ করুন।</p></div>';
@@ -602,7 +603,7 @@ function stlHtml(b,c){
    '<tr><td>মোট বাজার</td><td><b>'+fmt(c.spent)+'</b></td></tr>'+
    '<tr><td>'+lbl+'</td><td><b class="'+(x.def?'due':'okc')+'">'+fmt(x.amt)+'</b></td></tr>'+
    '<tr><td>সদস্য সংখ্যা</td><td><b>'+x.N+'</b></td></tr>'+
-   (zero?'':'<tr><td>জনপ্রতি সমান ভাগ</td><td><b>'+fmt(x.raw)+'</b></td></tr><tr><td>'+(x.def?'১০ টাকায় উপরে ধরে জনপ্রতি':'১০ টাকায় নিচে ধরে জনপ্রতি ফেরত')+'</td><td><b>'+fmt(x.share)+'</b></td></tr>')+
+   (zero?'':'<tr><td>জনপ্রতি সমান ভাগ</td><td><b>'+fmt(x.raw)+'</b></td></tr><tr><td>'+(x.def?x.step+' টাকার ধাপে উপরে ধরে জনপ্রতি':x.step+' টাকার ধাপে নিচে ধরে জনপ্রতি ফেরত')+'</td><td><b>'+fmt(x.share)+'</b></td></tr>')+
    '</tbody></table></div>';
   h+='<div class="gridwrap" style="margin-top:12px"><table class="g stl"><thead><tr><th class="nm" style="min-width:34px">S/L</th><th style="min-width:110px;text-align:left">নাম</th><th>বাকি</th><th>'+(x.def?'ঘাটতির ভাগ':'ফেরত')+'</th><th>দিতে হবে / পাবে</th></tr></thead><tbody>';
   x.rows.forEach(function(r,i){
@@ -610,8 +611,8 @@ function stlHtml(b,c){
     h+='<tr><td class="nm" style="min-width:34px">'+(i+1)+'</td><td style="text-align:left;padding:8px;white-space:normal">'+esc(r.m.name)+'</td><td class="'+(r.owe?'due':'')+'">'+fmt(r.owe)+'</td><td>'+(r.share?(x.def?'':'-')+fmt(r.share):'০')+'</td><td class="'+cls+'"><b>'+txt+'</b></td></tr>';
   });
   h+='</tbody><tfoot><tr><td class="nm"></td><td style="text-align:left">Total</td><td>'+fmt(x.tOwe)+'</td><td>'+fmt(x.tShare)+'</td><td>'+(x.tNet>=0?'দেবে ':'পাবে ')+fmt(Math.abs(x.tNet))+'</td></tr></tfoot></table></div>';
-  if(!zero)h+='<div class="card tw" style="margin-top:12px"><table class="mt"><tbody><tr><td>'+(x.def?'১০ টাকায় মেলাতে বাড়তি উঠছে (মোট)':'১০ টাকায় মেলাতে ফান্ডে রয়ে যাচ্ছে (মোট)')+'</td><td><b>'+fmt(x.extra)+'</b></td></tr></tbody></table></div>';
-  h+='<p class="hint">মোট উঠেছে = জমা + বাকি (H) + শোধ (P)। বাজার বেশি হলে ঘাটতি সবাই সমান ভাগ করে নেবে, ১০ টাকার পরের ধাপে উঠিয়ে (৭.৫ → ১০, ৯৮ → ১০০, ২৬০ → ২৬০)। টাকা বেশি উঠলে সমান ভাগে ফেরত যাবে, ১০ টাকায় নিচে ধরে। নিজের বাকি থাকলে (বাকি − শোধ) ভাগের সাথে যোগ হয়ে শেষ অঙ্ক আসে। সদস্য যোগ বা মুছলে এই তালিকা নিজে নিজে বদলে যায়।</p>';
+  if(!zero)h+='<div class="card tw" style="margin-top:12px"><table class="mt"><tbody><tr><td>'+(x.def?'রাউন্ড করার জন্য বাড়তি উঠছে (মোট)':'রাউন্ড করার জন্য ফান্ডে রয়ে যাচ্ছে (মোট)')+'</td><td><b>'+fmt(x.extra)+'</b></td></tr></tbody></table></div>';
+  h+='<p class="hint">মোট উঠেছে = জমা + বাকি (H) + শোধ (P)। বাজার বেশি হলে ঘাটতি সবাই সমান ভাগ করে নেবে। জনপ্রতি ভাগ সব সময় ৫ টাকার পরের ধাপে উঠবে (০.০৫ → ৫, ১৭ → ২০, ২২ → ২৫, ৯৮ → ১০০, ২৬০ → ২৬০)। টাকা বেশি উঠলে সমান ভাগে ফেরত যাবে, একই ধাপে নিচে ধরে। নিজের বাকি থাকলে (বাকি − শোধ) ভাগের সাথে যোগ হয়ে শেষ অঙ্ক আসে। সদস্য যোগ বা মুছলে এই তালিকা নিজে নিজে বদলে যায়।</p>';
   return h;
 }
 /* ---------- ৫নং শিট: সদস্যের তথ্য ---------- */

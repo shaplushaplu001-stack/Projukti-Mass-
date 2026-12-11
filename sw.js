@@ -1,5 +1,5 @@
 // অফলাইনে অ্যাপ খোলার জন্য ফাইল জমিয়ে রাখে। হিসাবের ডেটা রাখে Firestore নিজে।
-var CACHE = 'mess-hisab-v19';
+var CACHE = 'mess-hisab-v21';
 var SHELL = ['./', './index.html', './firebase-config.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 var HOSTS = [self.location.hostname, 'www.gstatic.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 self.addEventListener('install', function (e) {
