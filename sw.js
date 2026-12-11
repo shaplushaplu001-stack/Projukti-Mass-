@@ -1,5 +1,5 @@
 // অফলাইনে অ্যাপ খোলার জন্য ফাইল জমিয়ে রাখে। হিসাবের ডেটা রাখে Firestore নিজে।
-var CACHE = 'mess-hisab-v6';
+var CACHE = 'mess-hisab-v7';
 var SHELL = ['./', './index.html', './firebase-config.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 var HOSTS = [self.location.hostname, 'www.gstatic.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 self.addEventListener('install', function (e) {
@@ -21,5 +21,14 @@ self.addEventListener('fetch', function (e) {
       }).catch(function () { return hit; });
       return hit || net;
     });
+  }));
+});
+
+// নোটিফিকেশনে ট্যাপ করলে অ্যাপ খুলবে
+self.addEventListener('notificationclick', function (e) {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (cs) {
+    for (var i = 0; i < cs.length; i++) if ('focus' in cs[i]) return cs[i].focus();
+    return self.clients.openWindow('./');
   }));
 });
