@@ -280,7 +280,7 @@ var fb={},unsub=null,configured=!/PASTE/.test(JSON.stringify(firebaseConfig));
 var ROLE={owner:'মালিক',manager:'ম্যানেজার',viewer:'দর্শক'};
 function norm(t){return String(t==null?'':t).trim().toLowerCase().replace(/\s+/g,' ')}
 function canWrite(){return !S.readOnly&&S.role!=='viewer'&&S.role!=='member'}
-function isOwner(){return S.role==='owner'&&!S.readOnly}
+function isOwner(){return (S.role==='owner'||S.role==='admin')&&!S.readOnly}
 var gs={l:0,t:0,fresh:true};
 var dirty={},timers={},writing={},again={},dbh=null,pendingRender=false;
 function cur(){for(var i=0;i<S.books.length;i++)if(S.books[i].id===S.active)return S.books[i];return null}
@@ -667,10 +667,10 @@ function accHtml(){
   var us=(XS.users||[]).slice().sort(function(a,b){return (a.status==='pending'?0:1)-(b.status==='pending'?0:1)});
   var h='<h2 class="sec">অ্যাপ অ্যাকাউন্ট</h2><div class="card"><label class="ml" style="cursor:pointer"><div class="mn">নতুনরা সাথে সাথে ঢুকতে পারবে<div class="ms">বন্ধ রাখলে আপনি অনুমোদন দেওয়ার পর ঢুকবে</div></div><input type="checkbox" data-act="auto"'+(XS.auto?' checked':'')+' style="width:22px;height:22px"></label>';
   us.forEach(function(u){
-    var boss=u.id===XS.me||u.role==='owner'||u.role==='admin',st=u.active?'':(u.status==='pending'?'pending':'kicked');
+    var boss=u.id===XS.me||u.role==='owner'||(u.role==='admin'&&XS.role!=='owner'),st=u.active?'':(u.status==='pending'?'pending':'kicked');
     h+='<div class="ml"><span class="uav">'+(u.photo?'<img src="'+esc(u.photo)+'" alt="">':esc((u.name||'?').charAt(0)))+'</span><div class="mn">'+esc(u.name||u.uname||'')+'<div class="ms">'+(u.uname?'@'+esc(u.uname)+' · ':'')+esc(ROLE_LABEL[u.role]||u.role||'')+(st==='pending'?' · <b style="color:#d97706">অপেক্ষমাণ</b>':st?' · <b style="color:#DC2626">বের করা</b>':'')+'</div></div>';
     if(!boss){
-      h+=st?'<button class="btn sm pri" data-act="uok" data-u="'+esc(u.id)+'">'+(st==='pending'?'অনুমোদন':'ফেরত আনুন')+'</button>':'<button class="btn sm" data-act="urole" data-u="'+esc(u.id)+'">'+(u.role==='manager'?'সদস্য করুন':'ম্যানেজার করুন')+'</button>';
+      h+=st?'<button class="btn sm pri" data-act="uok" data-u="'+esc(u.id)+'">'+(st==='pending'?'অনুমোদন':'ফেরত আনুন')+'</button>':(u.role==='admin'?'':'<button class="btn sm" data-act="urole" data-u="'+esc(u.id)+'">'+(u.role==='manager'?'সদস্য করুন':'ম্যানেজার করুন')+'</button>')+(XS.role==='owner'?'<button class="btn sm" data-act="uadm" data-u="'+esc(u.id)+'">'+(u.role==='admin'?'অ্যাডমিন সরান':'অ্যাডমিন করুন')+'</button>':'');
       h+=st!=='kicked'?'<button class="btn sm dng" data-act="ukick" data-u="'+esc(u.id)+'">'+(st==='pending'?'বাতিল':'কিক')+'</button>':'<button class="btn sm dng" data-act="udel" data-u="'+esc(u.id)+'">মুছুন</button>';
     }
     h+='</div>';
@@ -707,6 +707,8 @@ var A={
  sutog:function(){S.su=!S.su;S.loginErr='';$('#main').innerHTML=loginHtml()},
  myprof:function(){openSheet('prof')},
  uok:function(t){xsUser(t.dataset.u,{active:true,status:'ok'})},
+ uadm:function(t){if(XS.role!=='owner')return;var u=xsU(t.dataset.u);if(!u)return;if(u.role==='admin'){xsUser(u.id,{role:'member'});return}openSheet('confirm',{title:'অ্যাডমিন করবেন?',text:(u.name||'')+' আপনার মতোই সব কাজ করতে পারবে, শুধু আপনাকে বা অন্য অ্যাডমিনকে কিক করতে বা অ্যাডমিন দিতে পারবে না।',yes:'uadmyes',label:'হ্যাঁ, অ্যাডমিন করুন',id:u.id})},
+ uadmyes:function(t){if(XS.role!=='owner')return;xsUser(t.dataset.id,{role:'admin'});S.sheet=null;render()},
  urole:function(t){var u=xsU(t.dataset.u);if(u)xsUser(u.id,{role:u.role==='manager'?'member':'manager'})},
  ukick:function(t){var u=xsU(t.dataset.u)||{};openSheet('confirm',{title:u.status==='pending'?'অনুরোধ বাতিল করবেন?':'কিক করবেন?',text:(u.name||'')+' আর অ্যাপে ঢুকতে পারবে না। চাইলে পরে ফিরিয়ে আনতে পারবেন।',yes:'ukickyes',label:'হ্যাঁ',id:t.dataset.u})},
  ukickyes:function(t){xsUser(t.dataset.id,{active:false,status:'kicked'});S.sheet=null;render()},
@@ -1005,7 +1007,7 @@ function xsRender(){
   if(XS.view==='chat'){
     var msgs=XS.chat.map(function(m,k){
       var me=m.uid===XS.me,pv=XS.chat[k-1],first=!pv||pv.uid!==m.uid;
-      var del=(me||XS.role==='owner')?'<button class="xs-del" type="button" data-xs-del="'+esc(m.id)+'">মুছুন</button>':'';
+      var del=(me||XS.role==='owner'||XS.role==='admin')?'<button class="xs-del" type="button" data-xs-del="'+esc(m.id)+'">মুছুন</button>':'';
       return '<div class="xs-b'+(me?' me':'')+(first&&k?' xs-gap':'')+'">'+(!me&&first?'<span class="who">'+xsAv(m.uid,18)+esc(xsNm(m))+'</span>':'')+esc(m.text)+'<span class="tm">'+xsTime(m.ts)+del+'</span></div>';
     }).join('')||'<p class="xs-empty">👋 এখনো কোনো বার্তা নেই<br>প্রথম বার্তাটা পাঠান</p>';
     body='<div class="xs-list" id="xs-chatlist">'+msgs+'</div>'+
@@ -1013,7 +1015,7 @@ function xsRender(){
   } else if(XS.view==='notice'){
     var canPost=XS.role==='owner'||XS.role==='admin'||XS.role==='manager';
     var list=XS.notices.map(function(n){
-      var del=(n.uid===XS.me||XS.role==='owner')?'<button class="xs-del" type="button" data-xs-ndel="'+esc(n.id)+'">মুছুন</button>':'';
+      var del=(n.uid===XS.me||XS.role==='owner'||XS.role==='admin')?'<button class="xs-del" type="button" data-xs-ndel="'+esc(n.id)+'">মুছুন</button>':'';
       return '<div class="xs-n"><div class="nh"><i>⚠ নোটিস</i>'+xsAv(n.uid,18)+esc(xsNm(n))+' · '+xsDay(n.ts)+' '+xsTime(n.ts)+del+'</div>'+esc(n.text)+'</div>';
     }).join('')||'<p class="xs-empty">🔔 কোনো নোটিস নেই</p>';
     body=(canPost?'':'')+'<div class="xs-list">'+list+'</div>'+(canPost?'<form class="xs-form al" data-xs-form="notice"><textarea id="xs-input" maxlength="1000" placeholder="জরুরি নোটিস লিখুন..."></textarea><button type="submit" aria-label="নোটিস দিন">📢</button></form>':'');

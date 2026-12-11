@@ -6,28 +6,69 @@ service cloud.firestore {
     function isManager() { return request.auth != null && mail() == 'mess.manager@mess.app'; }
     function isViewer()  { return request.auth != null && mail() == 'ragular@mess.app'; }
 
-    function myProfile() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
-    function activeUser() {
-      return request.auth != null
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && myProfile().active == true;
-    }
+    function me() { return /databases/$(database)/documents/users/$(request.auth.uid); }
+    function myProfile() { return get(me()).data; }
+    function activeUser() { return request.auth != null && exists(me()) && myProfile().active == true; }
     function staff() { return activeUser() && myProfile().role in ['owner','admin','manager']; }
+    function boss()  { return activeUser() && myProfile().role in ['owner','admin']; }
+    function autoOK() {
+      return !exists(/databases/$(database)/documents/settings/app)
+        || get(/databases/$(database)/documents/settings/app).data.autoApprove == true;
+    }
+    function okName(d)  { return d.name is string && d.name.size() > 0 && d.name.size() <= 40; }
+    function okPhoto(d) { return !('photo' in d) || (d.photo is string && d.photo.size() < 150000); }
 
-    // প্রোফাইল: নিজের ডকুমেন্ট পড়া যাবে, লেখা যাবে না
+    // লক্ষ্য করা অ্যাকাউন্টের ভূমিকা (role ফিল্ড না থাকলেও এরর হবে না)
+    function targetRole() { return resource.data.get('role', ''); }
+
+    // আমি কি আসল মালিক?
+    function ownerMe() { return activeUser() && myProfile().role == 'owner'; }
+
+    // মালিক: নিজে ছাড়া সবাইকে (অ্যাডমিন সহ) সামলাতে পারবে
+    // অ্যাডমিন: শুধু member/manager/viewer-দের সামলাতে পারবে; মালিক বা কোনো অ্যাডমিনকে নয়
+    function canManageTarget(uid) {
+      return request.auth.uid != uid && targetRole() != 'owner'
+        && (ownerMe() || (boss() && targetRole() != 'admin'));
+    }
+
+    // ভূমিকা না বদলালে চলবে; member/manager/viewer সবাই দিতে পারবে;
+    // admin শুধু মালিক দিতে পারবে; owner কাউকে দেওয়া যাবে না
+    function okNewRole() {
+      return request.resource.data.get('role', '') == targetRole()
+        || request.resource.data.get('role', '') in ['member','manager','viewer']
+        || (ownerMe() && request.resource.data.get('role', '') == 'admin');
+    }
+
+    // প্রোফাইল: সদস্য নিজে সাইন আপ করবে; নিজের নাম ও ছবি বদলাতে পারবে; মালিক/অ্যাডমিন অনুমোদন/কিক/ভূমিকা বদলাবে
     match /users/{uid} {
-      allow read: if request.auth != null && request.auth.uid == uid;
-      allow write: if false;
+      allow read: if request.auth != null && (request.auth.uid == uid || activeUser());
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name','uname','role','active','status','photo','created'])
+        && request.resource.data.role == 'member'
+        && request.resource.data.active == autoOK()
+        && ((autoOK() && request.resource.data.status == 'ok') || (!autoOK() && request.resource.data.status == 'pending'))
+        && okName(request.resource.data) && okPhoto(request.resource.data);
+      allow update: if (request.auth != null && request.auth.uid == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','photo'])
+          && okName(request.resource.data) && okPhoto(request.resource.data))
+        || (canManageTarget(uid) && okNewRole());
+      allow delete: if canManageTarget(uid);
     }
 
-    // খাতা (হিসাব): আগের নিয়মই থাকবে
+    // অ্যাপ সেটিংস (অটো-অনুমোদন): সবাই পড়বে, মালিক/অ্যাডমিন লিখবে
+    match /settings/{id} {
+      allow read: if request.auth != null;
+      allow write: if boss();
+    }
+
+    // খাতা: সক্রিয় সবাই দেখবে; মালিক/অ্যাডমিন/ম্যানেজার লিখবে (কিক করা আইডি আর ঢুকতে পারবে না)
     match /books/{bookId} {
-      allow read: if isOwner() || isManager() || isViewer();
-      allow create, update: if isOwner() || isManager();
-      allow delete: if isOwner();
+      allow read: if activeUser();
+      allow create, update: if staff();
+      allow delete: if boss();
     }
 
-    // চ্যাট: সক্রিয় সবাই পড়বে ও লিখবে, নিজের বার্তা বা মালিক মুছতে পারবে
+    // চ্যাট: সক্রিয় সবাই পড়বে ও লিখবে; নিজের বার্তা, বা মালিক/অ্যাডমিন যেকোনো বার্তা মুছতে পারবে
     match /chat/{id} {
       allow read: if activeUser();
       allow create: if activeUser()
@@ -37,7 +78,7 @@ service cloud.firestore {
         && request.resource.data.text.size() <= 500;
       allow update: if false;
       allow delete: if activeUser()
-        && (resource.data.uid == request.auth.uid || myProfile().role == 'owner');
+        && (resource.data.uid == request.auth.uid || boss());
     }
 
     // নোটিস: মালিক, অ্যাডমিন, ম্যানেজার লিখবে; সবাই পড়বে
@@ -49,13 +90,14 @@ service cloud.firestore {
         && request.resource.data.text.size() <= 1000;
       allow update: if false;
       allow delete: if staff()
-        && (resource.data.uid == request.auth.uid || myProfile().role == 'owner');
+        && (resource.data.uid == request.auth.uid || boss());
     }
 
     // অনলাইন স্ট্যাটাস: সবাই দেখবে, নিজেরটা শুধু লিখবে
     match /presence/{uid} {
       allow read: if activeUser();
       allow write: if activeUser() && request.auth.uid == uid;
+      allow delete: if boss();
     }
   }
 }
