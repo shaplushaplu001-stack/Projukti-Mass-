@@ -109,3 +109,25 @@ export default {
     }
   },
 };
+const cap = window.Capacitor;
+const PushNotifications = cap?.Plugins?.PushNotifications;
+
+if (cap?.isNativePlatform() && PushNotifications) {
+  PushNotifications.requestPermissions().then((res) => {
+    if (res.receive === 'granted') {
+      PushNotifications.register();
+    }
+  });
+
+  PushNotifications.addListener('registration', (token) => {
+    console.log('FCM Token:', token.value);
+  });
+
+  PushNotifications.addListener('registrationError', (err) => {
+    console.error('Push registration error:', err);
+  });
+
+  PushNotifications.addListener('pushNotificationReceived', (notification) => {
+    console.log('Push received:', notification);
+  });
+}
