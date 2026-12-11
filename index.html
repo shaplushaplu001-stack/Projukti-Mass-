@@ -173,7 +173,7 @@ input.bad{border-color:#ef4444!important;outline:2px solid rgba(239,68,68,.3)}
 .pill.ok{background:var(--ok-soft);color:var(--ok)}.pill.warn{background:var(--warn-soft);color:var(--warn)}.pill.bad{background:var(--bad-soft);color:var(--bad)}
 
 .ml{display:flex;align-items:center;gap:8px;padding:10px 12px 10px 14px;border-bottom:1px solid var(--line)}
-.ml:last-child{border-bottom:0} .ml.acc{flex-wrap:wrap} .ml.acc .mn{flex:1 1 140px} .uacts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;flex:1 1 100%;padding-left:46px} .uacts .btn{white-space:nowrap}
+.ml:last-child{border-bottom:0} .ml.acc{flex-wrap:wrap} .ml.ml.acc .mn{flex:1 1 140px;overflow-wrap:break-word;word-break:normal} .uacts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;flex:1 1 100%;padding-left:46px} .uacts .btn{white-space:nowrap}
 .ml .mn{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere}
 .uav{width:38px;height:38px;border-radius:50%;flex:none;display:grid;place-items:center;overflow:hidden;background:var(--accent-soft);color:var(--accent);font-weight:700}.uav img{width:100%;height:100%;object-fit:cover}
 .ml .ms{font-size:12px;color:var(--muted)}
@@ -246,6 +246,7 @@ import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase
 import {getAuth,setPersistence,browserLocalPersistence,browserSessionPersistence,signInWithEmailAndPassword,createUserWithEmailAndPassword,updatePassword,onAuthStateChanged,signOut,sendPasswordResetEmail,verifyBeforeUpdateEmail} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,getDoc,onSnapshot,setDoc,deleteDoc,addDoc,query,orderBy,limitToLast,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {firebaseConfig} from "./firebase-config.js";
+import * as FBX from "./firebase-config.js";
 (function(){
 "use strict";
 /* ---------- helpers ---------- */
@@ -690,9 +691,11 @@ function memSheet(b,d){
   return shell('নাম বদলান','<form data-form="memren"><label class="fl" for="mr-n">সদস্যের নাম</label><input type="text" id="mr-n" value="'+esc(m.name)+'" autocomplete="off" data-first><div class="acts"><button type="submit" class="btn pri">সংরক্ষণ</button></div></form>');
 }
 function profSheet(){var m=xsU(XS.me)||{};return shell('আমার প্রোফাইল','<form data-form="prof"><label class="fl" for="pf-n">নাম</label><input type="text" id="pf-n" maxlength="40" value="'+esc(m.name||S.user||'')+'">'+phField(m.photo,'আপনার ছবি')+'<label class="fl" for="pf-em">ইমেইল (পাসওয়ার্ড ভুলে গেলে এখানে লিংক যাবে)</label><input type="email" id="pf-em" autocomplete="email" autocapitalize="none" placeholder="example@gmail.com" value="'+esc(fb.auth&&fb.auth.currentUser&&!fakeMail(fb.auth.currentUser.email)?fb.auth.currentUser.email:'')+'">'+'<label class="fl" for="pf-pw">নতুন পাসওয়ার্ড (বদলাতে চাইলে লিখুন)</label><input type="password" id="pf-pw" autocomplete="new-password" autocapitalize="none" placeholder="কমপক্ষে ৬ অক্ষর"><div class="acts"><button type="submit" class="btn pri">সংরক্ষণ</button></div></form>')}
+/* Drive ব্যাকআপ অ্যাকাউন্ট তালিকায় দেখানো হয় না (ভেতরে ভেতরে থাকে, কিছু মোছা হয় না) */
+function xsHidU(u){return !!u&&(/^drive[.\s]*backup/i.test(String(u.uname||''))||/^drive\s*ব্যাকআপ/i.test(String(u.name||'')))}
 function accHtml(){
   if(S.role!=='owner'&&S.role!=='admin')return '';
-  var us=(XS.users||[]).slice().sort(function(a,b){return (a.status==='pending'?0:1)-(b.status==='pending'?0:1)});
+  var us=(XS.users||[]).filter(function(u){return !xsHidU(u)}).slice().sort(function(a,b){return (a.status==='pending'?0:1)-(b.status==='pending'?0:1)});
   var h='<h2 class="sec">অ্যাপ অ্যাকাউন্ট</h2><div class="card"><label class="ml" style="cursor:pointer"><div class="mn">নতুনরা সাথে সাথে ঢুকতে পারবে<div class="ms">বন্ধ রাখলে আপনি অনুমোদন দেওয়ার পর ঢুকবে</div></div><input type="checkbox" data-act="auto"'+(XS.auto?' checked':'')+' style="width:22px;height:22px"></label>';
   us.forEach(function(u){
     var boss=u.id===XS.me||u.role==='owner'||(u.role==='admin'&&XS.role!=='owner'),st=u.active?'':(u.status==='pending'?'pending':'kicked');
@@ -765,7 +768,7 @@ var A={
  memdelyes:function(t){var b=cur(),id=t.dataset.id;b.members=b.members.filter(function(m){return m.id!==id});delete b.dep[id];delete b.meal[id];touch(b);S.sheet=null;render();toast('সদস্য সরানো হয়েছে')},
  expjson:function(){exportJson()},expxlsx:function(){exportXlsx()},
  imp:function(){if(isOwner())$('#impfile').click()},
- logout:function(){S.sheet=null;try{signOut(fb.auth)}catch(e){}}
+ logout:function(){S.sheet=null;var t=XS.tok,done=false,go=function(){if(done)return;done=true;try{signOut(fb.auth)}catch(e){}};XS.tok=null;if(t&&fb.fs){deleteDoc(doc(fb.fs,'fcmTokens',t)).then(go,go);setTimeout(go,1500)}else go()}
 };
 document.addEventListener('click',function(e){
   var t=e.target.closest('[data-act]');if(!t||t.disabled)return;
@@ -1023,8 +1026,18 @@ function xsMount(){
     var max=kind==='chat'?500:1000;
     inp.value='';inp.focus();xsSnd(kind==='chat'?'send':'notice');
     addDoc(collection(fb.fs,col),{uid:XS.me,label:XS.label,text:t.slice(0,max),createdAt:serverTimestamp()})
+      .then(function(r){xsRing(kind,r.id)})
       .catch(function(){var i=document.getElementById('xs-input');if(i&&!i.value)i.value=t;xsErr()});
   });
+}
+/* বার্তা সেভ হলে ফ্রি Cloudflare Worker-কে জানাই, সে সবার ফোনে পুশ পাঠায় */
+function xsRing(kind,id){
+  try{
+    var u=FBX.pushUrl;if(!u||/PASTE/.test(u)||!fb.auth.currentUser)return;
+    fb.auth.currentUser.getIdToken().then(function(tk){
+      return fetch(u,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tk},body:JSON.stringify({kind:kind,id:id})});
+    }).catch(function(){});
+  }catch(e){}
 }
 function xsOpen(kind){
   XS.view=kind;
@@ -1056,7 +1069,7 @@ function xsRender(){
     }).join('')||'<p class="xs-empty">🔔 কোনো নোটিস নেই</p>';
     body=(canPost?'':'')+'<div class="xs-list">'+list+'</div>'+(canPost?'<form class="xs-form al" data-xs-form="notice"><textarea id="xs-input" maxlength="1000" placeholder="জরুরি নোটিস লিখুন..."></textarea><button type="submit" aria-label="নোটিস দিন">📢</button></form>':'');
   } else {
-    body='<div class="xs-list">'+(XS.presence.map(function(u){
+    body='<div class="xs-list">'+(XS.presence.filter(function(u){return !xsHidU(xsU(u.id))}).map(function(u){
       return '<div class="xs-row"><span class="xs-dot'+(u.online?'':' xs-off')+'"></span>'+xsAv(u.id,32)+'<b style="flex:1">'+esc((xsU(u.id)||u).name||u.name)+'</b><small>'+esc(ROLE_LABEL[u.role]||u.role)+' · '+(u.online?'অনলাইন':'শেষ দেখা '+xsTime(u.seen))+'</small></div>';
     }).join('')||'<p class="xs-empty">কেউ নেই</p>')+'</div>';
   }
@@ -1075,13 +1088,27 @@ function xsBadges(){
 }
 function setBadge(id,n){var b=document.getElementById(id);if(!b)return;b.hidden=!n;b.textContent=n>99?'99+':n}
 function xsUpdateOnline(){var b=document.getElementById('xs-online');if(!b)return;var off=!navigator.onLine;b.classList.toggle('xs-me-off',off);b.textContent=off?'আপনি অফলাইন':XS.online.length+' জন অনলাইন'}
-function xsCalc(){var lim=Date.now()-45000;XS.presence.forEach(function(p){p.online=navigator.onLine&&p.state!=='off'&&p.seen>lim});XS.online=XS.presence.filter(function(p){return p.online});xsUpdateOnline();if(XS.view==='members')xsRender();var sb=document.getElementById('xs-sub');if(sb&&XS.view==='chat')sb.textContent=XS.online.length+' জন অনলাইন'}
+function xsCalc(){var lim=Date.now()-45000;XS.presence.forEach(function(p){p.online=navigator.onLine&&p.state!=='off'&&p.seen>lim});XS.online=XS.presence.filter(function(p){return p.online&&!xsHidU(xsU(p.id))});xsUpdateOnline();if(XS.view==='members')xsRender();var sb=document.getElementById('xs-sub');if(sb&&XS.view==='chat')sb.textContent=XS.online.length+' জন অনলাইন'}
 function xsGone(){if(XS.me)setDoc(doc(fb.fs,'presence',XS.me),{state:'off',lastSeen:serverTimestamp()},{merge:true}).catch(function(){})}
 window.addEventListener('offline',function(){xsGone();xsCalc()});
 window.addEventListener('online',function(){xsBeat();xsCalc()});
 window.addEventListener('pagehide',xsGone);
 document.addEventListener('visibilitychange',function(){if(document.hidden)xsGone();else xsBeat()});
-function xsAskPerm(){try{if('Notification' in window&&Notification.permission==='default')Notification.requestPermission()}catch(e){}}
+function xsAskPerm(){try{if('Notification' in window&&Notification.permission==='default'){var r=Notification.requestPermission(function(){xsPushReg()});if(r&&r.then)r.then(function(){xsPushReg()})}}catch(e){}}
+/* অ্যাপ বন্ধ থাকলেও নোটিফিকেশন: এই ফোনের FCM টোকেন Firestore-এ রাখা হয়, সার্ভার (Cloud Function) সেটায় পাঠায় */
+async function xsPushReg(){
+  try{
+    if(!XS.me||!('Notification' in window)||Notification.permission!=='granted'||!('serviceWorker' in navigator))return;
+    var key=FBX.vapidKey;if(!key||/PASTE/.test(key))return;
+    var M=await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js");
+    if(!(await M.isSupported()))return;
+    var reg=await navigator.serviceWorker.ready;
+    var tok=await M.getToken(M.getMessaging(fb.app),{vapidKey:key,serviceWorkerRegistration:reg});
+    if(!tok)return;
+    XS.tok=tok;
+    await setDoc(doc(fb.fs,'fcmTokens',tok),{uid:XS.me,updated:serverTimestamp()});
+  }catch(e){}
+}
 document.addEventListener('click',xsAskPerm,{once:true});
 var XSA=null;
 function xsAudio(){try{XSA=XSA||new (window.AudioContext||window.webkitAudioContext)();if(XSA.state==='suspended')XSA.resume()}catch(e){}return XSA}
@@ -1152,7 +1179,7 @@ async function xsStart(u){
     xsMain();xsRender();
   },function(){}));
   if(XS.role==='owner'||XS.role==='admin')XS.unsubs.push(onSnapshot(doc(fb.fs,'settings','app'),function(x){XS.auto=!x.exists()||x.data().autoApprove===true;xsMain()},function(){}));
-  XS.hb=setInterval(xsBeat,20000);XS.pt=setInterval(xsCalc,5000);XS.t0=Date.now();
+  XS.hb=setInterval(xsBeat,20000);XS.pt=setInterval(xsCalc,5000);XS.t0=Date.now();xsPushReg();
   xsRender();xsBadges();
 }
 /* বুট শেষ হলে এই লিসনার চালু হবে */

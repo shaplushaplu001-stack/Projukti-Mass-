@@ -9,3 +9,9 @@ export const firebaseConfig = {
   appId: "1:357796709653:web:5d77e26d0285643256151c",
   measurementId: "G-TBFG7VSGYS"
 };
+
+// Firebase কনসোল > Project settings > Cloud Messaging > Web Push certificates > "Generate key pair" চেপে যে লম্বা কী পাবেন সেটা এখানে বসান
+export const vapidKey = "PASTE_VAPID_KEY_HERE";
+
+// Cloudflare Worker এর ঠিকানা (README গ-২ ধাপ), যেমন https://mess-push.আপনার-নাম.workers.dev
+export const pushUrl = "PASTE_WORKER_URL_HERE";

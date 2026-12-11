@@ -1,5 +1,5 @@
 // অফলাইনে অ্যাপ খোলার জন্য ফাইল জমিয়ে রাখে। হিসাবের ডেটা রাখে Firestore নিজে।
-var CACHE = 'mess-hisab-v16';
+var CACHE = 'mess-hisab-v18';
 var SHELL = ['./', './index.html', './firebase-config.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 var HOSTS = [self.location.hostname, 'www.gstatic.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 self.addEventListener('install', function (e) {
@@ -40,5 +40,27 @@ self.addEventListener('notificationclick', function (e) {
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (cs) {
     for (var i = 0; i < cs.length; i++) if ('focus' in cs[i]) return cs[i].focus();
     return self.clients.openWindow('./');
+  }));
+});
+
+// অ্যাপ বন্ধ থাকলেও সার্ভার থেকে আসা পুশ এখানে ধরে নোটিফিকেশন দেখায়
+self.addEventListener('push', function (e) {
+  var p = {};
+  try { p = e.data ? e.data.json() : {}; } catch (x) { try { p = { data: { body: e.data.text() } }; } catch (y) {} }
+  var d = p.data || p.notification || p;
+  var al = d.kind === 'notice';
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (cs) {
+    // অ্যাপ এখন সামনে খোলা থাকলে অ্যাপ নিজেই শব্দ/ব্যাজ দেখায়, তাই এখানে চুপ থাকি
+    for (var i = 0; i < cs.length; i++) if (cs[i].visibilityState === 'visible') return;
+    return self.registration.showNotification(d.title || 'মেস হিসাব', {
+      body: d.body || '',
+      icon: 'icon-192.png',
+      badge: 'icon-192.png',
+      tag: d.tag || (al ? 'notice' : 'chat'),
+      renotify: true,
+      requireInteraction: al,
+      vibrate: al ? [400, 150, 400, 150, 400] : [120],
+      data: { kind: d.kind || '' }
+    });
   }));
 });

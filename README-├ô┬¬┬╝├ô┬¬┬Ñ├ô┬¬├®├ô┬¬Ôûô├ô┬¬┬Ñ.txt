@@ -47,3 +47,21 @@
 * পাসওয়ার্ড বদলাতে Firebase এর Authentication > Users থেকে বদলান। নতুন আইডি যোগ করতে হলে আমাকে বলুন, কোড ও নিয়ম দুটোই বদলাতে হবে।
 * Google Drive এ ব্যাকআপ: অ্যাপের "আমার খাতা" থেকে Excel বা JSON নামিয়ে ড্রাইভে রাখুন।
 * এই প্রজেক্ট আমি Firebase এর আসল সার্ভারের সাথে চালিয়ে দেখিনি। কোথাও আটকে গেলে স্ক্রিনশট দিলে ঠিক করে দেব।
+
+গ) অ্যাপ বন্ধ থাকলেও নোটিফিকেশন (ফ্রি, কার্ড লাগে না)
+-----------------------------------------------------
+গ-১. Firebase কনসোলে
+  ১. Project settings (গিয়ার আইকন) > Cloud Messaging > "Web Push certificates" > "Generate key pair"।
+     যে লম্বা কী পাবেন সেটা firebase-config.js এ PASTE_VAPID_KEY_HERE এর জায়গায় বসান।
+  ২. Project settings > Service accounts > "Generate new private key" চাপুন। একটা .json ফাইল নামবে।
+     এটা গোপন রাখুন, কাউকে পাঠাবেন না, অ্যাপের ফোল্ডারেও রাখবেন না।
+  ৩. Firestore > Rules ট্যাবে এই ফোল্ডারের নতুন firestore.rules ফাইলের লেখা বসিয়ে Publish করুন (fcmTokens এর নিয়ম যোগ হয়েছে)।
+গ-২. Cloudflare এ (dash.cloudflare.com, বিনামূল্যে অ্যাকাউন্ট, কার্ড লাগে না)
+  ১. Workers & Pages > Create > "Hello World" Worker বানান, নাম দিন mess-push, Deploy চাপুন।
+  ২. "Edit code" চাপুন, সব মুছে cloudflare/worker.js ফাইলের পুরো লেখা বসান, Deploy চাপুন।
+  ৩. Settings > Variables and Secrets > Add: Type = Secret, নাম = SA_JSON, মান = ওই .json ফাইলের পুরো লেখা (খুলে কপি করে)। Deploy চাপুন।
+  ৪. Worker এর ঠিকানাটা (https://mess-push.xxxx.workers.dev) কপি করে firebase-config.js এ PASTE_WORKER_URL_HERE এর জায়গায় বসান।
+গ-৩. অ্যাপ
+  ফোল্ডারটা আবার Netlify তে আপলোড করুন। APK আবার বানাতে হবে না।
+  প্রত্যেক সদস্য একবার অ্যাপ খুলে নোটিফিকেশন Allow করবেন। এরপর অ্যাপ বন্ধ থাকলেও নতুন চ্যাট ও নোটিস ফোনে পপ-আপ আসবে।
+  ফোনের সেটিংসে অ্যাপের নোটিফিকেশন বন্ধ না থাকা আর ব্যাটারি "Restricted" না থাকা দরকার।
