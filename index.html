@@ -175,6 +175,7 @@ input.bad{border-color:#ef4444!important;outline:2px solid rgba(239,68,68,.3)}
 .ml{display:flex;align-items:center;gap:8px;padding:10px 12px 10px 14px;border-bottom:1px solid var(--line)}
 .ml:last-child{border-bottom:0}
 .ml .mn{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere}
+.uav{width:38px;height:38px;border-radius:50%;flex:none;display:grid;place-items:center;overflow:hidden;background:var(--accent-soft);color:var(--accent);font-weight:700}.uav img{width:100%;height:100%;object-fit:cover}
 .ml .ms{font-size:12px;color:var(--muted)}
 .ib{width:38px;height:38px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;color:var(--muted)}
 .ib:hover{background:var(--surface2);color:var(--fg)}
@@ -242,7 +243,7 @@ label.rem input{width:20px;height:20px;flex:none}
 
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {getAuth,setPersistence,browserLocalPersistence,browserSessionPersistence,signInWithEmailAndPassword,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getAuth,setPersistence,browserLocalPersistence,browserSessionPersistence,signInWithEmailAndPassword,createUserWithEmailAndPassword,updatePassword,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,getDoc,onSnapshot,setDoc,deleteDoc,addDoc,query,orderBy,limitToLast,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {firebaseConfig} from "./firebase-config.js";
 (function(){
@@ -278,7 +279,7 @@ var S={books:[],active:null,tab:'sum',day:0,grid:'dep',sheet:null,status:'loadin
 var fb={},unsub=null,configured=!/PASTE/.test(JSON.stringify(firebaseConfig));
 var ROLE={owner:'মালিক',manager:'ম্যানেজার',viewer:'দর্শক'};
 function norm(t){return String(t==null?'':t).trim().toLowerCase().replace(/\s+/g,' ')}
-function canWrite(){return !S.readOnly&&S.role!=='viewer'}
+function canWrite(){return !S.readOnly&&S.role!=='viewer'&&S.role!=='member'}
 function isOwner(){return S.role==='owner'&&!S.readOnly}
 var gs={l:0,t:0,fresh:true};
 var dirty={},timers={},writing={},again={},dbh=null,pendingRender=false;
@@ -369,29 +370,59 @@ async function boot(){
   if(!configured){S.auth='out';S.loginErr='Firebase সেটআপ বাকি আছে। firebase-config.js ফাইলে আপনার প্রজেক্টের কী বসান।';render();return}
   fb.app=initializeApp(firebaseConfig);fb.auth=getAuth(fb.app);
   fb.fs=initializeFirestore(fb.app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
-  onAuthStateChanged(fb.auth,async function(u){
-    if(!u){stopBooks();S.books=[];S.active=null;S.loaded=false;S.user=null;S.role=null;S.auth='out';render();return}
+  window.addEventListener('online',function(){setStatus(S.status)});window.addEventListener('offline',function(){setStatus(S.status)});
+  onAuthStateChanged(fb.auth,function(u){if(!S.signingUp)onUser(u)});
+}
+function watchMe(u){if(S.meU)S.meU();var was=null;S.meU=onSnapshot(doc(fb.fs,'users',u.uid),function(x){var d=x.data();if(!d)return;var a=d.active===true,k=a+'|'+d.role;if(was===null){was=k;return}if(k!==was){was=k;onUser(u).then(function(){if(a)xsStart(u);if(S.user)toast('আপনার ভূমিকা: '+(ROLE_LABEL[d.role]||d.role))})}},function(){})}
+async function onUser(u){
+    if(!u){if(S.meU){S.meU();S.meU=null}S.pend=null;stopBooks();S.books=[];S.active=null;S.loaded=false;S.user=null;S.role=null;S.auth='out';render();return}
     var prof=null;
     try{var snap=await getDoc(doc(fb.fs,'users',u.uid));prof=snap.exists()?snap.data():null}
     catch(e){S.loginErr='প্রোফাইল পড়া যায়নি। ইন্টারনেট চেক করে আবার চেষ্টা করুন।';try{await signOut(fb.auth)}catch(x){}return}
     if(!prof){S.loginErr='এই অ্যাকাউন্টের প্রোফাইল পাওয়া যায়নি। মালিককে জানান।';try{await signOut(fb.auth)}catch(x){}return}
-    if(prof.active!==true){S.loginErr='এই অ্যাকাউন্টটি বন্ধ আছে। মালিককে জানান।';try{await signOut(fb.auth)}catch(x){}return}
+    if(prof.active!==true&&prof.status==='pending'){S.pend=prof;S.user=null;S.auth='pending';stopBooks();watchMe(u);$('#main').innerHTML='';render();return}
+    if(prof.active!==true){stopBooks();S.user=null;S.loginErr=prof.status==='kicked'?'আপনাকে মেস থেকে বের করে দেওয়া হয়েছে। মালিককে জানান।':'এই অ্যাকাউন্টটি বন্ধ আছে। মালিককে জানান।';try{await signOut(fb.auth)}catch(x){}return}
     var role=prof.role;
     if(role!=='owner'&&role!=='admin'&&role!=='manager'&&role!=='member'&&role!=='viewer'){S.loginErr='এই অ্যাকাউন্টের ভূমিকা সঠিক নয়।';try{await signOut(fb.auth)}catch(x){}return}
     S.loginErr='';S.user=prof.name?String(prof.name):norm(String(u.email||'').replace('@mess.app','').replace(/\./g,' '));S.role=role;S.auth='in';
-    startBooks();render();
-  });
-  window.addEventListener('online',function(){setStatus(S.status)});window.addEventListener('offline',function(){setStatus(S.status)});
+    watchMe(u);startBooks();render();
 }
 
 /* ---------- render ---------- */
 function loginHtml(){
   if(S.auth==='checking')return '<div class="in gut"><div class="empty"><h3>লোড হচ্ছে…</h3></div></div>';
+  if(S.auth==='pending'){var pp=S.pend||{};return '<div class="in gut" style="max-width:420px"><div class="lg">'+(pp.photo?'<img class="mav" style="width:88px;height:88px;margin:0 auto 10px;display:block" src="'+esc(pp.photo)+'" alt="">':'<div class="lgi">'+ic('users',30)+'</div>')+'<h1>'+esc(pp.name||'')+'</h1><p class="dim">আপনার অ্যাকাউন্ট খোলা হয়েছে ✅<br>মালিক অনুমোদন দিলেই নিজে থেকে ভেতরে ঢুকে যাবেন। এই পেজ খোলা রাখতে পারেন।</p><button class="btn full" data-act="logout" style="margin-top:14px">লগআউট</button></div></div>'}
+  if(S.su)return '<div class="in gut" style="max-width:420px"><div class="lg"><div class="lgi">'+ic('users',30)+'</div><h1>নতুন অ্যাকাউন্ট</h1><p class="dim" style="margin:0 0 14px">নিজের নাম, ছবি আর আইডি দিয়ে অ্যাকাউন্ট খুলুন</p>'+
+   '<form data-form="signup"><label class="fl" for="su-n">আপনার নাম</label><input type="text" id="su-n" maxlength="40" autocomplete="name">'+phField('')+
+   '<label class="fl" for="lg-id">আইডি (ইংরেজিতে, যেমন abir)</label><input type="text" id="lg-id" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false">'+
+   '<label class="fl" for="lg-pw">পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)</label><input type="password" id="lg-pw" autocomplete="new-password" autocapitalize="none">'+
+   '<p class="err" id="lg-err" role="alert" hidden></p><button class="btn pri full" type="submit" style="margin-top:14px">অ্যাকাউন্ট খুলুন</button></form>'+
+   '<button class="btn full" type="button" data-act="sutog" style="margin-top:10px">আগে থেকেই অ্যাকাউন্ট আছে? লগইন</button></div></div>';
   return '<div class="in gut" style="max-width:420px"><div class="lg"><div class="lgi">'+ic('users',30)+'</div><h1>মেস হিসাব</h1><p class="dim" style="margin:0 0 14px">চালিয়ে যেতে লগইন করুন</p>'+
    '<form data-form="login"><label class="fl" for="lg-id">আইডি</label><input type="text" id="lg-id" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false">'+
    '<label class="fl" for="lg-pw">পাসওয়ার্ড</label><input type="password" id="lg-pw" autocomplete="current-password" autocapitalize="none">'+
    '<label class="fl rem"><input type="checkbox" id="lg-rem"> লগইন সেভ রাখুন (পরের বার নিজে থেকে ঢুকবে)</label>'+
-   '<p class="err" id="lg-err" role="alert"'+(S.loginErr?'':' hidden')+'>'+esc(S.loginErr||'')+'</p><button class="btn pri full" type="submit" style="margin-top:14px">লগইন</button></form></div></div>';
+   '<p class="err" id="lg-err" role="alert"'+(S.loginErr?'':' hidden')+'>'+esc(S.loginErr||'')+'</p><button class="btn pri full" type="submit" style="margin-top:14px">লগইন</button></form><button class="btn full" type="button" data-act="sutog" style="margin-top:10px">নতুন অ্যাকাউন্ট খুলুন</button></div></div>';
+}
+async function doSignup(){
+  var nm=$('#su-n').value.trim(),id=norm($('#lg-id').value),pw=$('#lg-pw').value,er=$('#lg-err'),btn=$('#main button[type=submit]'),u=null;
+  function bad(m){var e=$('#lg-err');if(e){e.textContent=m;e.hidden=false}var b2=$('#main button[type=submit]');if(b2)b2.disabled=false}
+  if(!nm)return bad('আপনার নাম লিখুন');
+  if(!/^[a-z0-9._]{3,20}$/.test(id))return bad('আইডি ৩–২০ অক্ষরের হবে: শুধু ইংরেজি ছোট হাতের অক্ষর, সংখ্যা, ডট বা _');
+  if(pw.length<6)return bad('পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের দিন');
+  btn.disabled=true;er.hidden=true;S.signingUp=true;
+  try{
+    await setPersistence(fb.auth,browserLocalPersistence);
+    u=(await createUserWithEmailAndPassword(fb.auth,emailFor(id),pw)).user;
+    var st=await getDoc(doc(fb.fs,'settings','app')),auto=!st.exists()||st.data().autoApprove===true;
+    await setDoc(doc(fb.fs,'users',u.uid),{name:nm,uname:id,role:'member',active:auto,status:auto?'ok':'pending',photo:S.photoTmp||'',created:serverTimestamp()});
+    S.signingUp=false;S.su=false;$('#main').innerHTML='';await onUser(u);if(auto)xsStart(u);
+  }catch(e){
+    var c=e&&e.code||'';
+    if(u)try{await u.delete()}catch(x){}
+    S.signingUp=false;
+    bad(/email-already/.test(c)?'এই আইডি আগেই কেউ নিয়েছে, অন্য আইডি দিন':/network/.test(c)?'ইন্টারনেট নেই, নেট চালু করে আবার চেষ্টা করুন':'অ্যাকাউন্ট খোলা যায়নি। মালিককে নতুন নিয়ম (firestore.rules) বসাতে বলুন।');
+  }
 }
 async function doLogin(){
   var id=norm($('#lg-id').value),pw=$('#lg-pw').value,rem=$('#lg-rem').checked,er=$('#lg-err'),btn=$('button[type=submit]');
@@ -456,7 +487,7 @@ function mainHtml(b){
   if(!canWrite())h+='<div class="ban">আপনি শুধু দেখতে পারবেন, কিছু বদলাতে পারবেন না।</div>';
   else if(b.closed)h+='<div class="ban">এই খাতা বন্ধ। কিছু বদলাতে হলে খাতার সেটিংসে গিয়ে আবার চালু করুন।</div>';
   var c=calc(b);
-  if(S.tab==='sum')h+=sumHtml(b,c);else if(S.tab==='ent')h+=entHtml(b,c);else if(S.tab==='grid')h+=gridHtml(b,c);else if(S.tab==='bz')h+=bzHtml(b,c);else h+=memHtml(b,c);
+  if(S.tab==='sum')h+=sumHtml(b,c);else if(S.tab==='ent')h+=entHtml(b,c);else if(S.tab==='grid')h+=gridHtml(b,c);else if(S.tab==='bz')h+=bzHtml(b,c);else h+=memHtml(b,c)+accHtml();
   return h+'</div>';
 }
 function sumHtml(b,c){
@@ -567,7 +598,7 @@ function renderSheet(){
   var b=cur(),h='';
   var k=s.kind,d=s.d;
   if(k==='cell')h=cellSheet(b,d);else if(k==='books')h=booksSheet();else if(k==='newbook')h=newBookSheet(b);
-  else if(k==='settings')h=settingsSheet(b);else if(k==='bz')h=bzSheet(b,d);else if(k==='mem')h=memSheet(b,d);else if(k==='confirm')h=confirmSheet(d);
+  else if(k==='settings')h=settingsSheet(b);else if(k==='bz')h=bzSheet(b,d);else if(k==='mem')h=memSheet(b,d);else if(k==='confirm')h=confirmSheet(d);else if(k==='prof')h=profSheet();
   el.dataset.kind=k;el.dataset.sig=JSON.stringify(d);el.innerHTML=h;
 }
 function cellSheet(b,d){
@@ -591,7 +622,7 @@ function booksSheet(){
   h+='</div><div class="acts">'+(canWrite()?'<button class="btn pri" data-act="newbook">'+ic('plus',18)+' নতুন খাতা খুলুন</button>':'')+(cur()&&isOwner()?'<button class="btn" data-act="settings">এই খাতার সেটিংস</button>':'')+'</div>';
   h+='<h2 class="sec">ব্যাকআপ</h2><div class="acts" style="margin-top:0"><button class="btn" data-act="expjson">সব খাতার ব্যাকআপ (JSON)</button><button class="btn" data-act="expxlsx"'+(cur()?'':' disabled')+'>এই খাতা Excel (৩ পেজ)</button>'+(isOwner()?'<button class="btn" data-act="imp">ব্যাকআপ ফেরত আনুন</button>':'')+'</div>'+
    '<p class="note">'+(S.mode==='db'?'আপনার সব হিসাব অনলাইন ডেটাবেসে জমা থাকে। ':'এখন হিসাব শুধু এই ফোনের ব্রাউজারে সেভ হচ্ছে। ')+'ডাউনলোড করা ফাইলটি গুগল ড্রাইভে রেখে দিলে আলাদা কপি থাকবে। Excel ফাইল ফোন থেকে সরাসরি গুগল ড্রাইভে সেভ করা যায়।</p>';
-  h+='<h2 class="sec">অ্যাকাউন্ট</h2><div class="acts" style="margin-top:0"><button class="btn" data-act="logout">'+esc(S.user||'')+' ('+(ROLE[S.role]||'')+') · লগআউট</button></div>';
+  h+='<h2 class="sec">অ্যাকাউন্ট</h2><div class="acts" style="margin-top:0"><button class="btn" data-act="myprof">আমার প্রোফাইল ও ছবি</button><button class="btn" data-act="logout">'+esc(S.user||'')+' ('+(ROLE[S.role]||'')+') · লগআউট</button></div>';
   return shell('আমার খাতা',h);
 }
 function phField(src){S.photoTmp=null;return '<label class="fl">ম্যানেজারের ছবি</label><div class="phw">'+(src?'<img id="ph-pv" src="'+esc(src)+'" alt="">':'<span class="ph0" id="ph-pv">👤</span>')+'<button type="button" class="btn sm" data-act="photo">ছবি বাছুন</button><input type="file" id="ph-f" accept="image/*" hidden></div>'}
@@ -630,6 +661,22 @@ function memSheet(b,d){
   var m=b.members.filter(function(x){return x.id===d.id})[0];if(!m)return '';
   return shell('নাম বদলান','<form data-form="memren"><label class="fl" for="mr-n">সদস্যের নাম</label><input type="text" id="mr-n" value="'+esc(m.name)+'" autocomplete="off" data-first><div class="acts"><button type="submit" class="btn pri">সংরক্ষণ</button></div></form>');
 }
+function profSheet(){var m=xsU(XS.me)||{};return shell('আমার প্রোফাইল','<form data-form="prof"><label class="fl" for="pf-n">নাম</label><input type="text" id="pf-n" maxlength="40" value="'+esc(m.name||S.user||'')+'" data-first>'+phField(m.photo)+'<label class="fl" for="pf-pw">নতুন পাসওয়ার্ড (বদলাতে চাইলে লিখুন)</label><input type="password" id="pf-pw" autocomplete="new-password" autocapitalize="none" placeholder="কমপক্ষে ৬ অক্ষর"><div class="acts"><button type="submit" class="btn pri">সংরক্ষণ</button></div></form>')}
+function accHtml(){
+  if(S.role!=='owner'&&S.role!=='admin')return '';
+  var us=(XS.users||[]).slice().sort(function(a,b){return (a.status==='pending'?0:1)-(b.status==='pending'?0:1)});
+  var h='<h2 class="sec">অ্যাপ অ্যাকাউন্ট</h2><div class="card"><label class="ml" style="cursor:pointer"><div class="mn">নতুনরা সাথে সাথে ঢুকতে পারবে<div class="ms">বন্ধ রাখলে আপনি অনুমোদন দেওয়ার পর ঢুকবে</div></div><input type="checkbox" data-act="auto"'+(XS.auto?' checked':'')+' style="width:22px;height:22px"></label>';
+  us.forEach(function(u){
+    var boss=u.id===XS.me||u.role==='owner'||u.role==='admin',st=u.active?'':(u.status==='pending'?'pending':'kicked');
+    h+='<div class="ml"><span class="uav">'+(u.photo?'<img src="'+esc(u.photo)+'" alt="">':esc((u.name||'?').charAt(0)))+'</span><div class="mn">'+esc(u.name||u.uname||'')+'<div class="ms">'+(u.uname?'@'+esc(u.uname)+' · ':'')+esc(ROLE_LABEL[u.role]||u.role||'')+(st==='pending'?' · <b style="color:#d97706">অপেক্ষমাণ</b>':st?' · <b style="color:#DC2626">বের করা</b>':'')+'</div></div>';
+    if(!boss){
+      h+=st?'<button class="btn sm pri" data-act="uok" data-u="'+esc(u.id)+'">'+(st==='pending'?'অনুমোদন':'ফেরত আনুন')+'</button>':'<button class="btn sm" data-act="urole" data-u="'+esc(u.id)+'">'+(u.role==='manager'?'সদস্য করুন':'ম্যানেজার করুন')+'</button>';
+      h+=st!=='kicked'?'<button class="btn sm dng" data-act="ukick" data-u="'+esc(u.id)+'">'+(st==='pending'?'বাতিল':'কিক')+'</button>':'<button class="btn sm dng" data-act="udel" data-u="'+esc(u.id)+'">মুছুন</button>';
+    }
+    h+='</div>';
+  });
+  return h+'</div>';
+}
 function confirmSheet(d){
   return shell(d.title,'<p style="margin:4px 0 0">'+esc(d.text)+'</p><div class="acts"><button class="btn" data-act="close">না, থাক</button><button class="btn dng" data-act="'+esc(d.yes)+'" data-id="'+esc(d.id||'')+'">'+esc(d.label)+'</button></div>');
 }
@@ -657,6 +704,15 @@ var A={
  delbookyes:async function(){if(!isOwner())return;var b=cur(),id=b.id;S.books=S.books.filter(function(x){return x.id!==id});S.active=null;delete dirty[id];
    try{if(S.mode==='db')await dbh.doc('books/'+id).delete();else persistLocal()}catch(e){toast('মোছা যায়নি');return}
    ensureActive();S.sheet=null;render();toast('খাতা মুছে গেছে')},
+ sutog:function(){S.su=!S.su;S.loginErr='';$('#main').innerHTML=loginHtml()},
+ myprof:function(){openSheet('prof')},
+ uok:function(t){xsUser(t.dataset.u,{active:true,status:'ok'})},
+ urole:function(t){var u=xsU(t.dataset.u);if(u)xsUser(u.id,{role:u.role==='manager'?'member':'manager'})},
+ ukick:function(t){var u=xsU(t.dataset.u)||{};openSheet('confirm',{title:u.status==='pending'?'অনুরোধ বাতিল করবেন?':'কিক করবেন?',text:(u.name||'')+' আর অ্যাপে ঢুকতে পারবে না। চাইলে পরে ফিরিয়ে আনতে পারবেন।',yes:'ukickyes',label:'হ্যাঁ',id:t.dataset.u})},
+ ukickyes:function(t){xsUser(t.dataset.id,{active:false,status:'kicked'});S.sheet=null;render()},
+ udel:function(t){var u=xsU(t.dataset.u)||{};openSheet('confirm',{title:'অ্যাকাউন্ট মুছবেন?',text:(u.name||'')+(u.uname?' (@'+u.uname+')':'')+'-এর অ্যাকাউন্ট লিস্ট থেকে স্থায়ীভাবে মুছে যাবে, আর এই আইডি দিয়ে আর কখনো ঢোকা যাবে না।',yes:'udelyes',label:'হ্যাঁ, মুছুন',id:t.dataset.u})},
+ udelyes:function(t){var id=t.dataset.id;S.sheet=null;render();deleteDoc(doc(fb.fs,'users',id)).then(function(){toast('অ্যাকাউন্ট মুছে গেছে');deleteDoc(doc(fb.fs,'presence',id)).catch(function(){})}).catch(xsErr)},
+ auto:function(){setDoc(doc(fb.fs,'settings','app'),{autoApprove:!XS.auto},{merge:true}).then(function(){toast('সেভ হয়েছে')}).catch(xsErr)},
  qdep:function(t){var b=cur();if(!editable(b))return;var m=t.dataset.m,o=b.dep[m]&&b.dep[m][S.day];setDep(b,m,S.day,num(b.defDep),o?o.s:'n');touch(b);render()},
  qmeal:function(t){var b=cur();if(!editable(b))return;setMeal(b,t.dataset.m,S.day,num(b.defMeal));touch(b);render()},
  photo:function(){$('#ph-f').click()},
@@ -710,6 +766,11 @@ document.addEventListener('submit',function(e){
   var f=e.target.closest('[data-form]');if(!f)return;e.preventDefault();
   var b=cur(),k=f.dataset.form;
   if(k==='login'){doLogin();return}
+  if(k==='signup'){doSignup();return}
+  if(k==='prof'){var pn=$('#pf-n').value.trim(),npw=$('#pf-pw').value;if(!pn)return;
+    if(npw){if(npw.length<6){toast('পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের দিন');return}
+      updatePassword(fb.auth.currentUser,npw).then(function(){toast('পাসওয়ার্ড বদলে গেছে ✅')}).catch(function(e){toast(/recent-login/.test(e&&e.code||'')?'নিরাপত্তার জন্য একবার লগআউট করে আবার লগইন করুন, তারপর পাসওয়ার্ড বদলান':'পাসওয়ার্ড বদলানো যায়নি')})}var up={name:pn};if(S.photoTmp)up.photo=S.photoTmp;
+    setDoc(doc(fb.fs,'users',XS.me),up,{merge:true}).then(function(){XS.name=XS.label=S.user=pn;toast('প্রোফাইল সেভ হয়েছে')}).catch(xsErr);S.sheet=null;render();return}
   if(!canWrite())return;
   if(k==='cell'){
     var d=S.sheet.d,raw=$('#ce-a').value.trim();
@@ -887,14 +948,14 @@ function xsErr(){alert('কাজটি হয়নি। ইন্টারন
 function xsStyle(){
   if(document.getElementById('xs-style'))return;
   var st=document.createElement('style');st.id='xs-style';
-  st.textContent='#xs-bar{display:flex;justify-content:center;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:#0d1530;border-bottom:1px solid rgba(255,255,255,.08)}#xs-bar[hidden]{display:none}#xs-bar button{border:0;border-radius:999px;padding:7px 14px;font:inherit;font-size:12px;font-weight:700;color:#dfe6ff;background:rgba(255,255,255,.06);cursor:pointer;position:relative;white-space:nowrap}#xs-chatbtn{background:linear-gradient(135deg,#4f6bff,#7c4dff)!important;color:#fff!important}#xs-noticebtn{background:linear-gradient(135deg,#ef4444,#f97316)!important;color:#fff!important}#xs-online{color:#9ff0c9!important}#xs-online:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#34d399;margin-right:6px;vertical-align:middle;box-shadow:0 0 0 3px rgba(52,211,153,.25)}#xs-online.xs-me-off{color:#fca5a5!important}#xs-online.xs-me-off:before{background:#ef4444;box-shadow:none}.xs-badge{position:absolute;top:-5px;right:-4px;background:#fff;color:#dc2626;border-radius:999px;font-size:10px;min-width:18px;height:18px;line-height:18px;text-align:center;padding:0 4px;font-weight:800;box-shadow:0 1px 4px rgba(0,0,0,.4)}#xs-panel{position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);color:#e8ecff; background:radial-gradient(circle at 20% 20%,rgba(124,77,255,.18) 0 2px,transparent 3px) 0 0/34px 34px,radial-gradient(circle at 70% 60%,rgba(79,107,255,.14) 0 1.5px,transparent 2.5px) 0 0/26px 26px,linear-gradient(160deg,#0b1026,#141a3d 55%,#1d1240)}#xs-panel[hidden]{display:none}.xs-head{display:flex;align-items:center;gap:12px;padding:10px 12px;background:rgba(13,18,45,.85);backdrop-filter:blur(10px);border-bottom:1px solid rgba(255,255,255,.08)}.xs-head .xs-back{background:none;border:0;color:#fff;font-size:26px;width:36px;height:36px;border-radius:50%;cursor:pointer}.xs-av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;flex:none;background:linear-gradient(135deg,#4f6bff,#7c4dff)}.xs-av.al{background:linear-gradient(135deg,#ef4444,#f97316)}.xs-ht{flex:1;min-width:0}.xs-ht b{display:block;font-size:16px}.xs-ht small{color:#9ff0c9;font-size:12px}.xs-list{flex:1;overflow:auto;padding:14px 12px;display:flex;flex-direction:column;gap:4px}.xs-b{max-width:80%;padding:7px 11px 5px;border-radius:18px 18px 18px 5px;background:#232b55;word-break:break-word;font-size:15px;line-height:1.4;box-shadow:0 1px 2px rgba(0,0,0,.3);align-self:flex-start;animation:xsIn .18s ease-out}.xs-b.me{align-self:flex-end;border-radius:18px 18px 5px 18px;background:linear-gradient(135deg,#4f6bff,#7c4dff);color:#fff}.xs-b .who{display:block;font-size:12px;font-weight:700;color:#a5b4fc;margin-bottom:1px}.xs-b .tm{display:block;text-align:right;font-size:10.5px;opacity:.7;margin-top:2px}.xs-del{background:none;border:0;color:inherit;opacity:.65;font-size:10.5px;cursor:pointer;padding:0 0 0 8px}.xs-gap{margin-top:8px}@keyframes xsIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}.xs-form{display:flex;gap:8px;align-items:flex-end;padding:8px 10px;background:rgba(13,18,45,.9);border-top:1px solid rgba(255,255,255,.08)}.xs-form textarea{flex:1;resize:none;border:0;border-radius:22px;padding:11px 16px;font:inherit;font-size:15px;height:44px;max-height:120px;background:#232b55;color:#fff;outline:none}.xs-form button{width:44px;height:44px;flex:none;border:0;border-radius:50%;color:#fff;font-size:18px;cursor:pointer;background:linear-gradient(135deg,#4f6bff,#7c4dff)}.xs-form.al button{background:linear-gradient(135deg,#ef4444,#f97316)}.xs-n{border-radius:16px;padding:12px 14px;margin-bottom:10px;background:linear-gradient(135deg,rgba(239,68,68,.22),rgba(249,115,22,.14));border:1px solid rgba(239,68,68,.45);border-left:5px solid #ef4444;word-break:break-word;font-size:15px;line-height:1.5;animation:xsIn .18s ease-out}.xs-n .nh{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#fca5a5;margin-bottom:4px}.xs-n .nh i{font-style:normal;background:#ef4444;color:#fff;border-radius:6px;padding:1px 6px}.xs-row{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid rgba(255,255,255,.07)}.xs-dot{width:10px;height:10px;border-radius:50%;background:#34d399;box-shadow:0 0 0 3px rgba(52,211,153,.25)}.xs-off{background:#6b7280;box-shadow:none}.xs-empty{margin:auto;text-align:center;color:#9aa3c7}';
+  st.textContent=':root{--xs-bg:#EEF2F7;--xs-dot:rgba(39,71,181,.07);--xs-bar:#FFFFFF;--xs-fg:#0F172A;--xs-mut:#64748B;--xs-line:#E2E8F0;--xs-oth:#FFFFFF;--xs-me:#2747B5;--xs-fld:#F1F5F9;--xs-nbg:#FEF2F2;--xs-nbd:#FCA5A5;--xs-nfg:#991B1B}@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--xs-bg:#0B1220;--xs-dot:rgba(148,163,184,.06);--xs-bar:#111A2E;--xs-fg:#E5E9F2;--xs-mut:#94A3B8;--xs-line:#1F2A40;--xs-oth:#1C2639;--xs-me:#3B5BDB;--xs-fld:#1C2639;--xs-nbg:rgba(220,38,38,.14);--xs-nbd:rgba(248,113,113,.45);--xs-nfg:#FCA5A5}}:root[data-theme="dark"]{--xs-bg:#0B1220;--xs-dot:rgba(148,163,184,.06);--xs-bar:#111A2E;--xs-fg:#E5E9F2;--xs-mut:#94A3B8;--xs-line:#1F2A40;--xs-oth:#1C2639;--xs-me:#3B5BDB;--xs-fld:#1C2639;--xs-nbg:rgba(220,38,38,.14);--xs-nbd:rgba(248,113,113,.45);--xs-nfg:#FCA5A5}#xs-bar{display:flex;justify-content:center;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:var(--xs-bar);border-bottom:1px solid var(--xs-line)}#xs-bar[hidden]{display:none}#xs-bar button{border:1px solid var(--xs-line);border-radius:999px;padding:7px 14px;font:inherit;font-size:12px;font-weight:700;color:var(--xs-fg);background:transparent;cursor:pointer;position:relative;white-space:nowrap}#xs-chatbtn{background:var(--xs-me)!important;border-color:transparent!important;color:#fff!important}#xs-noticebtn{background:#DC2626!important;border-color:transparent!important;color:#fff!important}#xs-online{color:#16A34A!important}#xs-online:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#22C55E;margin-right:6px;vertical-align:middle;box-shadow:0 0 0 3px rgba(34,197,94,.2)}#xs-online.xs-me-off{color:#DC2626!important}#xs-online.xs-me-off:before{background:#DC2626;box-shadow:none}.xs-badge{position:absolute;top:-6px;right:-5px;background:#fff;color:#DC2626;border-radius:999px;font-size:10px;min-width:18px;height:18px;line-height:18px;text-align:center;padding:0 4px;font-weight:800;box-shadow:0 1px 4px rgba(0,0,0,.3)}#xs-panel{position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);color:var(--xs-fg);background:radial-gradient(var(--xs-dot) 1.2px,transparent 1.6px) 0 0/22px 22px,var(--xs-bg)}#xs-panel[hidden]{display:none}.xs-head{display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--xs-bar);border-bottom:1px solid var(--xs-line);box-shadow:0 1px 3px rgba(15,23,42,.06)}.xs-head .xs-back{background:none;border:0;color:var(--xs-fg);font-size:28px;width:36px;height:36px;border-radius:50%;cursor:pointer;line-height:1}.xs-av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--xs-me);font-size:18px}.xs-av.al{background:#DC2626}.xs-ht{flex:1;min-width:0}.xs-ht b{display:block;font-size:16px}.xs-ht small{color:#16A34A;font-size:12px;font-weight:600}.xs-list{flex:1;overflow:auto;padding:14px 12px;display:flex;flex-direction:column;gap:3px}.xs-b{max-width:80%;padding:7px 11px 5px;border-radius:16px 16px 16px 4px;background:var(--xs-oth);color:var(--xs-fg);word-break:break-word;font-size:15px;line-height:1.45;box-shadow:0 1px 1.5px rgba(15,23,42,.12);align-self:flex-start;animation:xsIn .18s ease-out}.xs-b.me{align-self:flex-end;border-radius:16px 16px 4px 16px;background:var(--xs-me);color:#fff}.xs-b .who{display:block;font-size:12px;font-weight:700;color:var(--xs-me);margin-bottom:1px}.xs-b .tm{display:block;text-align:right;font-size:10.5px;opacity:.65;margin-top:2px}.xs-del{background:none;border:0;color:inherit;font-size:10.5px;cursor:pointer;padding:0 0 0 8px}.xs-gap{margin-top:8px}@keyframes xsIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}.xs-form{display:flex;gap:8px;align-items:flex-end;padding:8px 10px;background:var(--xs-bar);border-top:1px solid var(--xs-line)}.xs-form textarea{flex:1;resize:none;border:1px solid var(--xs-line);border-radius:22px;padding:11px 16px;font:inherit;font-size:15px;height:44px;max-height:120px;background:var(--xs-fld);color:var(--xs-fg);outline:none}.xs-form textarea:focus{border-color:var(--xs-me)}.xs-form button{width:44px;height:44px;flex:none;border:0;border-radius:50%;color:#fff;font-size:18px;cursor:pointer;background:var(--xs-me)}.xs-form.al button{background:#DC2626}.xs-n{border-radius:14px;padding:12px 14px;margin-bottom:10px;background:var(--xs-nbg);border:1px solid var(--xs-nbd);border-left:5px solid #DC2626;color:var(--xs-fg);word-break:break-word;font-size:15px;line-height:1.5;animation:xsIn .18s ease-out}.xs-n .nh{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;font-weight:700;color:var(--xs-nfg);margin-bottom:4px}.xs-n .nh i{font-style:normal;background:#DC2626;color:#fff;border-radius:6px;padding:1px 6px}.xs-row{display:flex;align-items:center;gap:10px;padding:12px 4px;border-bottom:1px solid var(--xs-line)}.xs-row small{color:var(--xs-mut)!important}.xs-dot{width:10px;height:10px;border-radius:50%;background:#22C55E}.xs-off{background:#94A3B8}.xs-pa{display:inline-grid;place-items:center;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:6px;background:var(--xs-me);color:#fff;font-size:11px;font-weight:700;flex:none}#xs-mebtn{display:inline-flex;align-items:center}.xs-empty{margin:auto;text-align:center;color:var(--xs-mut)}';
   document.head.appendChild(st);
 }
 function xsMount(){
   xsStyle();
   if(document.getElementById('xs-bar'))return;
   var bar=document.createElement('div');bar.id='xs-bar';bar.hidden=true;
-  bar.innerHTML='<button type="button" id="xs-online">০ জন অনলাইন</button>'+
+  bar.innerHTML='<button type="button" id="xs-mebtn">আমি</button><button type="button" id="xs-online">০ জন অনলাইন</button>'+
     '<button type="button" id="xs-chatbtn">চ্যাট<span class="xs-badge" id="xs-chatbadge" hidden>0</span></button>'+
     '<button type="button" id="xs-noticebtn">নোটিস<span class="xs-badge" id="xs-noticebadge" hidden>0</span></button>';
   var mainEl=document.getElementById('main');
@@ -902,6 +963,7 @@ function xsMount(){
   var p=document.createElement('div');p.id='xs-panel';p.hidden=true;document.body.appendChild(p);
   bar.addEventListener('click',function(e){
     var b=e.target.closest('button');if(!b)return;
+    if(b.id==='xs-mebtn'){openSheet('prof');return}
     if(b.id==='xs-online')xsOpen('members');
     else if(b.id==='xs-chatbtn')xsOpen('chat');
     else if(b.id==='xs-noticebtn')xsOpen('notice');
@@ -921,8 +983,9 @@ function xsMount(){
     var kind=f.getAttribute('data-xs-form');
     var col=kind==='chat'?'chat':'notices';
     var max=kind==='chat'?500:1000;
+    inp.value='';inp.focus();xsSnd(kind==='chat'?'send':'notice');
     addDoc(collection(fb.fs,col),{uid:XS.me,label:XS.label,text:t.slice(0,max),createdAt:serverTimestamp()})
-      .then(function(){if(inp)inp.value=''}).catch(xsErr);
+      .catch(function(){var i=document.getElementById('xs-input');if(i&&!i.value)i.value=t;xsErr()});
   });
 }
 function xsOpen(kind){
@@ -943,7 +1006,7 @@ function xsRender(){
     var msgs=XS.chat.map(function(m,k){
       var me=m.uid===XS.me,pv=XS.chat[k-1],first=!pv||pv.uid!==m.uid;
       var del=(me||XS.role==='owner')?'<button class="xs-del" type="button" data-xs-del="'+esc(m.id)+'">মুছুন</button>':'';
-      return '<div class="xs-b'+(me?' me':'')+(first&&k?' xs-gap':'')+'">'+(!me&&first?'<span class="who">'+esc(m.label)+'</span>':'')+esc(m.text)+'<span class="tm">'+xsTime(m.ts)+del+'</span></div>';
+      return '<div class="xs-b'+(me?' me':'')+(first&&k?' xs-gap':'')+'">'+(!me&&first?'<span class="who">'+xsAv(m.uid,18)+esc(xsNm(m))+'</span>':'')+esc(m.text)+'<span class="tm">'+xsTime(m.ts)+del+'</span></div>';
     }).join('')||'<p class="xs-empty">👋 এখনো কোনো বার্তা নেই<br>প্রথম বার্তাটা পাঠান</p>';
     body='<div class="xs-list" id="xs-chatlist">'+msgs+'</div>'+
       '<form class="xs-form" data-xs-form="chat"><textarea id="xs-input" maxlength="500" placeholder="মেসেজ লিখুন..."></textarea><button type="submit" aria-label="পাঠান">➤</button></form>';
@@ -951,16 +1014,16 @@ function xsRender(){
     var canPost=XS.role==='owner'||XS.role==='admin'||XS.role==='manager';
     var list=XS.notices.map(function(n){
       var del=(n.uid===XS.me||XS.role==='owner')?'<button class="xs-del" type="button" data-xs-ndel="'+esc(n.id)+'">মুছুন</button>':'';
-      return '<div class="xs-n"><div class="nh"><i>⚠ নোটিস</i>'+esc(n.label)+' · '+xsDay(n.ts)+' '+xsTime(n.ts)+del+'</div>'+esc(n.text)+'</div>';
+      return '<div class="xs-n"><div class="nh"><i>⚠ নোটিস</i>'+xsAv(n.uid,18)+esc(xsNm(n))+' · '+xsDay(n.ts)+' '+xsTime(n.ts)+del+'</div>'+esc(n.text)+'</div>';
     }).join('')||'<p class="xs-empty">🔔 কোনো নোটিস নেই</p>';
     body=(canPost?'':'')+'<div class="xs-list">'+list+'</div>'+(canPost?'<form class="xs-form al" data-xs-form="notice"><textarea id="xs-input" maxlength="1000" placeholder="জরুরি নোটিস লিখুন..."></textarea><button type="submit" aria-label="নোটিস দিন">📢</button></form>':'');
   } else {
     body='<div class="xs-list">'+(XS.presence.map(function(u){
-      return '<div class="xs-row"><span class="xs-dot'+(u.online?'':' xs-off')+'"></span><b style="flex:1">'+esc(u.name)+'</b><small style="color:#9aa3c7">'+esc(ROLE_LABEL[u.role]||u.role)+' · '+(u.online?'অনলাইন':'শেষ দেখা '+xsTime(u.seen))+'</small></div>';
+      return '<div class="xs-row"><span class="xs-dot'+(u.online?'':' xs-off')+'"></span>'+xsAv(u.id,32)+'<b style="flex:1">'+esc((xsU(u.id)||u).name||u.name)+'</b><small>'+esc(ROLE_LABEL[u.role]||u.role)+' · '+(u.online?'অনলাইন':'শেষ দেখা '+xsTime(u.seen))+'</small></div>';
     }).join('')||'<p class="xs-empty">কেউ নেই</p>')+'</div>';
   }
   var al=XS.view==='notice',sub=XS.view==='chat'?XS.online.length+' জন অনলাইন':al?'জরুরি ঘোষণা':XS.online.length+' জন এখন সক্রিয়';
-  p.innerHTML='<div class="xs-head"><button type="button" class="xs-back" data-xs-close aria-label="বন্ধ">‹</button><span class="xs-av'+(al?' al':'')+'">'+(al?'📢':XS.view==='chat'?'💬':'👥')+'</span><div class="xs-ht"><b>'+title+'</b><small id="xs-sub"'+(al?' style="color:#fca5a5"':'')+'>'+sub+'</small></div></div>'+body;
+  p.innerHTML='<div class="xs-head"><button type="button" class="xs-back" data-xs-close aria-label="বন্ধ">‹</button><span class="xs-av'+(al?' al':'')+'">'+(al?'📢':XS.view==='chat'?'💬':'👥')+'</span><div class="xs-ht"><b>'+title+'</b><small id="xs-sub"'+(al?' style="color:#DC2626"':'')+'>'+sub+'</small></div></div>'+body;
   var inp=document.getElementById('xs-input');if(inp&&keep)inp.value=keep;
   if(XS.view==='chat'){var l=document.getElementById('xs-chatlist');if(l)l.scrollTop=l.scrollHeight}
 }
@@ -982,17 +1045,30 @@ window.addEventListener('pagehide',xsGone);
 document.addEventListener('visibilitychange',function(){if(document.hidden)xsGone();else xsBeat()});
 function xsAskPerm(){try{if('Notification' in window&&Notification.permission==='default')Notification.requestPermission()}catch(e){}}
 document.addEventListener('click',xsAskPerm,{once:true});
+var XSA=null;
+function xsAudio(){try{XSA=XSA||new (window.AudioContext||window.webkitAudioContext)();if(XSA.state==='suspended')XSA.resume()}catch(e){}return XSA}
+document.addEventListener('pointerdown',xsAudio,{passive:true});
+function xsTone(a,f,t,d,v,w){var o=a.createOscillator(),g=a.createGain(),s=a.currentTime+t;o.type=w||'sine';o.frequency.setValueAtTime(f,s);g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(v,s+.012);g.gain.exponentialRampToValueAtTime(.0001,s+d);o.connect(g);g.connect(a.destination);o.start(s);o.stop(s+d+.05)}
+function xsSnd(k){var a=xsAudio();if(!a||a.state!=='running')return;
+  if(k==='send'){var o=a.createOscillator(),g=a.createGain(),t=a.currentTime;o.frequency.setValueAtTime(520,t);o.frequency.exponentialRampToValueAtTime(1100,t+.09);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.09,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+.16);o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+.2)}
+  else if(k==='recv'){xsTone(a,880,0,.22,.12);xsTone(a,1318.5,.1,.32,.1)}
+  else{[[784,0],[1046.5,.13],[1318.5,.26],[1046.5,.5],[1318.5,.63]].forEach(function(n){xsTone(a,n[0],n[1],.45,.14);xsTone(a,n[0]*2,n[1],.25,.03,'triangle')})}}
 function xsNotify(snap,kind){
-  if(!XS.t0||!('Notification' in window)||Notification.permission!=='granted')return;
-  snap.docChanges().forEach(function(ch){
-    if(ch.type!=='added'||ch.doc.metadata.hasPendingWrites)return;
-    var v=ch.doc.data();if(v.uid===XS.me||xsTs(v.createdAt)<XS.t0)return;
-    if(!document.hidden&&XS.view===kind)return;
-    var al=kind==='notice',t=(al?'⚠️ নতুন নোটিস — ':'💬 ')+(v.label||''),o={body:String(v.text||'').slice(0,180),icon:'icon-192.png',badge:'icon-192.png',tag:al?'notice-'+ch.doc.id:'chat',renotify:true,vibrate:al?[400,150,400,150,400]:[120],requireInteraction:al,data:{kind:kind}};
+  if(!XS.t0)return;
+  var news=snap.docChanges().filter(function(ch){if(ch.type!=='added'||ch.doc.metadata.hasPendingWrites)return false;var v=ch.doc.data();return v.uid!==XS.me&&xsTs(v.createdAt)>=XS.t0});
+  if(!news.length)return;
+  var al=kind==='notice';
+  if(!document.hidden){xsSnd(al?'notice':'recv');if(al&&navigator.vibrate)navigator.vibrate([300,120,300])}
+  if(!('Notification' in window)||Notification.permission!=='granted'||(!document.hidden&&XS.view===kind))return;
+  news.forEach(function(ch){var v=ch.doc.data(),t=(al?'⚠️ নতুন নোটিস — ':'💬 ')+(v.label||''),o={body:String(v.text||'').slice(0,180),icon:'icon-192.png',badge:'icon-192.png',tag:al?'notice-'+ch.doc.id:'chat',renotify:true,silent:false,vibrate:al?[400,150,400,150,400]:[120],requireInteraction:al,data:{kind:kind}};
     if(navigator.serviceWorker&&navigator.serviceWorker.controller)navigator.serviceWorker.ready.then(function(r){r.showNotification(t,o)}).catch(function(){});
-    else try{new Notification(t,o)}catch(e){}
-  });
+    else try{new Notification(t,o)}catch(e){}});
 }
+function xsU(id){return (XS.users||[]).filter(function(x){return x.id===id})[0]}
+function xsNm(m){var u=xsU(m.uid);return u&&u.name||m.label}
+function xsAv(id,z){var u=xsU(id)||{},st='width:'+z+'px;height:'+z+'px';return u.photo?'<img class="xs-pa" style="'+st+'" src="'+esc(u.photo)+'" alt="">':'<span class="xs-pa" style="'+st+'">'+esc((u.name||'?').charAt(0))+'</span>'}
+function xsUser(id,d){setDoc(doc(fb.fs,'users',id),d,{merge:true}).then(function(){toast('সেভ হয়েছে')}).catch(xsErr)}
+function xsMain(){if(!S.user||S.tab!=='mem')return;if(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#main input,#sheet input'))pendingRender=true;else if(!S.sheet)render()}
 function xsBeat(){
   if(!XS.me)return;
   if(document.hidden)return;
@@ -1001,7 +1077,7 @@ function xsBeat(){
 function xsStop(){
   XS.unsubs.forEach(function(f){try{f()}catch(e){}});XS.unsubs=[];
   if(XS.hb){clearInterval(XS.hb);XS.hb=null}if(XS.pt){clearInterval(XS.pt);XS.pt=null}
-  XS.me=null;XS.view=null;XS.chat=[];XS.notices=[];XS.presence=[];XS.online=[];
+  XS.me=null;XS.view=null;XS.users=[];XS.pn=null;XS.chat=[];XS.notices=[];XS.presence=[];XS.online=[];
   var bar=document.getElementById('xs-bar');if(bar)bar.hidden=true;
   xsRender();
 }
@@ -1010,7 +1086,7 @@ async function xsStart(u){
   var d;
   try{var s=await getDoc(doc(fb.fs,'users',u.uid));d=s.data()||{}}catch(e){return}
   if(d.active!==true)return;
-  XS.me=u.uid;XS.name=d.name?String(d.name):'';XS.role=d.role||'';XS.label=ROLE_LABEL[XS.role]||XS.role;
+  XS.me=u.uid;XS.name=d.name?String(d.name):'';XS.role=d.role||'';XS.label=XS.name||ROLE_LABEL[XS.role]||XS.role;
   xsMount();document.getElementById('xs-bar').hidden=false;
   XS.unsubs.push(onSnapshot(query(collection(fb.fs,'chat'),orderBy('createdAt','asc'),limitToLast(100)),function(snap){
     xsNotify(snap,'chat');
@@ -1029,6 +1105,14 @@ async function xsStart(u){
     xsCalc();
   },function(){}));
   xsBeat();
+  XS.unsubs.push(onSnapshot(collection(fb.fs,'users'),function(snap){
+    XS.users=snap.docs.map(function(x){var v=x.data();v.id=x.id;return v});
+    var pn=XS.users.filter(function(x){return x.status==='pending'&&!x.active}).length;
+    if((XS.role==='owner'||XS.role==='admin')&&XS.pn!=null&&pn>XS.pn){toast('নতুন অ্যাকাউন্ট অনুমোদনের অপেক্ষায় — সদস্য ট্যাব দেখুন');xsSnd('recv')}
+    XS.pn=pn;var mb=document.getElementById('xs-mebtn');if(mb)mb.innerHTML=xsAv(XS.me,20)+'আমি';
+    xsMain();xsRender();
+  },function(){}));
+  if(XS.role==='owner'||XS.role==='admin')XS.unsubs.push(onSnapshot(doc(fb.fs,'settings','app'),function(x){XS.auto=!x.exists()||x.data().autoApprove===true;xsMain()},function(){}));
   XS.hb=setInterval(xsBeat,20000);XS.pt=setInterval(xsCalc,5000);XS.t0=Date.now();
   xsRender();xsBadges();
 }
