@@ -182,7 +182,7 @@ input.bad{border-color:#ef4444!important;outline:2px solid rgba(239,68,68,.3)}
 .addrow{display:flex;gap:8px;margin-bottom:12px}
 .addrow input{flex:1;min-width:0}
 
-input[type=text],input[type=number],input[type=date],input[type=password]{height:44px;width:100%;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:0 12px;font-size:16px}
+input[type=text],input[type=email],input[type=number],input[type=date],input[type=password]{height:44px;width:100%;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:0 12px;font-size:16px}
 input:focus{border-color:var(--accent);outline:2px solid var(--accent-soft)}
 label.fl{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:12px 0 5px}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -653,7 +653,7 @@ function booksSheet(){
   h+='<h2 class="sec">অ্যাকাউন্ট</h2><div class="acts" style="margin-top:0"><button class="btn" data-act="myprof">আমার প্রোফাইল ও ছবি</button><button class="btn" data-act="logout">'+esc(S.user||'')+' ('+(ROLE[S.role]||'')+') · লগআউট</button></div>';
   return shell('আমার খাতা',h);
 }
-function phField(src){S.photoTmp=null;return '<label class="fl">ম্যানেজারের ছবি</label><div class="phw">'+(src?'<img id="ph-pv" src="'+esc(src)+'" alt="">':'<span class="ph0" id="ph-pv">👤</span>')+'<button type="button" class="btn sm" data-act="photo">ছবি বাছুন</button><input type="file" id="ph-f" accept="image/*" hidden></div>'}
+function phField(src,lbl){S.photoTmp=null;return '<label class="fl">'+(lbl||'ম্যানেজারের ছবি')+'</label><div class="phw">'+(src?'<img id="ph-pv" src="'+esc(src)+'" alt="">':'<span class="ph0" id="ph-pv">👤</span>')+'<button type="button" class="btn sm" data-act="photo">ছবি বাছুন</button><input type="file" id="ph-f" accept="image/*" hidden></div>'}
 function newBookSheet(b){
   var t=ds(new Date());
   var h='<form data-form="newbook"><label class="fl" for="nb-n">খাতার নাম</label><input type="text" id="nb-n" placeholder="যেমন: রহিম • ১ জানুয়ারি" autocomplete="off" data-first>'+phField('')+
@@ -689,7 +689,7 @@ function memSheet(b,d){
   var m=b.members.filter(function(x){return x.id===d.id})[0];if(!m)return '';
   return shell('নাম বদলান','<form data-form="memren"><label class="fl" for="mr-n">সদস্যের নাম</label><input type="text" id="mr-n" value="'+esc(m.name)+'" autocomplete="off" data-first><div class="acts"><button type="submit" class="btn pri">সংরক্ষণ</button></div></form>');
 }
-function profSheet(){var m=xsU(XS.me)||{};return shell('আমার প্রোফাইল','<form data-form="prof"><label class="fl" for="pf-n">নাম</label><input type="text" id="pf-n" maxlength="40" value="'+esc(m.name||S.user||'')+'" data-first>'+phField(m.photo)+'<label class="fl" for="pf-em">ইমেইল (পাসওয়ার্ড ভুলে গেলে এখানে লিংক যাবে)</label><input type="email" id="pf-em" autocomplete="email" autocapitalize="none" placeholder="example@gmail.com" value="'+esc(fb.auth&&fb.auth.currentUser&&!fakeMail(fb.auth.currentUser.email)?fb.auth.currentUser.email:'')+'">'+'<label class="fl" for="pf-pw">নতুন পাসওয়ার্ড (বদলাতে চাইলে লিখুন)</label><input type="password" id="pf-pw" autocomplete="new-password" autocapitalize="none" placeholder="কমপক্ষে ৬ অক্ষর"><div class="acts"><button type="submit" class="btn pri">সংরক্ষণ</button></div></form>')}
+function profSheet(){var m=xsU(XS.me)||{};return shell('আমার প্রোফাইল','<form data-form="prof"><label class="fl" for="pf-n">নাম</label><input type="text" id="pf-n" maxlength="40" value="'+esc(m.name||S.user||'')+'">'+phField(m.photo,'আপনার ছবি')+'<label class="fl" for="pf-em">ইমেইল (পাসওয়ার্ড ভুলে গেলে এখানে লিংক যাবে)</label><input type="email" id="pf-em" autocomplete="email" autocapitalize="none" placeholder="example@gmail.com" value="'+esc(fb.auth&&fb.auth.currentUser&&!fakeMail(fb.auth.currentUser.email)?fb.auth.currentUser.email:'')+'">'+'<label class="fl" for="pf-pw">নতুন পাসওয়ার্ড (বদলাতে চাইলে লিখুন)</label><input type="password" id="pf-pw" autocomplete="new-password" autocapitalize="none" placeholder="কমপক্ষে ৬ অক্ষর"><div class="acts"><button type="submit" class="btn pri">সংরক্ষণ</button></div></form>')}
 function accHtml(){
   if(S.role!=='owner'&&S.role!=='admin')return '';
   var us=(XS.users||[]).slice().sort(function(a,b){return (a.status==='pending'?0:1)-(b.status==='pending'?0:1)});
