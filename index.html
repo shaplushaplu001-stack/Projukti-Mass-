@@ -356,6 +356,28 @@ body.na-all *:not(.xs-tk-in),body.na-all *::before,body.na-all *::after{animatio
 body.na-lens .gl-lens,body.na-lens .gl-trail{display:none!important}
 body.na-lens .seg2.gl-row button.on{background:var(--surface);color:var(--fg);box-shadow:var(--shadow)}
 body.na-lens nav .tabs button.on{background:var(--accent-soft);border-radius:16px}
+/* ===== খালা ট্যাব: ৩-ডটের পাশে, ডান থেকে বামে টানলে স্লাইড হয়ে আসে ===== */
+nav .tabwrap{flex:1;min-width:0;overflow:hidden;touch-action:pan-y}
+nav .tabwrap .tabs{width:120%;max-width:none;margin:0;padding-left:0;padding-right:0;grid-template-columns:repeat(6,1fr);transition:transform .34s cubic-bezier(.32,.72,0,1);will-change:transform}
+nav .tabwrap.rev .tabs{transform:translateX(-16.6667%)}
+@media (prefers-reduced-motion:reduce){nav .tabwrap .tabs{transition:none}}
+/* ===== সেটিংস পেজের নতুন চেহারা (WhatsApp-এর মতো পরিষ্কার স্টাইল) ===== */
+.xsp,.xsp button,.xsp input{font-family:"Roboto","Inter","Hind Siliguri","Noto Sans Bengali",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+.xsp-h{min-height:60px;padding:10px 10px}
+.xsp-h b{font-size:22px;font-weight:600;letter-spacing:-.01em;color:var(--fg)}
+.xsp-c{padding-top:6px}
+.xsr{gap:24px;padding:18px 24px}
+.xsr .ic{width:28px;color:var(--muted)}
+.xsr .tt b{font-size:17px;font-weight:500;color:var(--fg);letter-spacing:.005em}
+.xsr .tt small{font-size:14.5px;color:var(--muted);margin-top:4px;line-height:1.35;font-weight:400}
+.xsr.red .tt b{color:var(--bad);font-weight:500}
+.xsp-sec{padding:28px 24px 8px;font-size:14px;font-weight:600;color:var(--accent);letter-spacing:.02em}
+.xsp-note{padding:12px 24px;font-size:13.5px;line-height:1.55}
+.xsp-seg{margin:6px 24px 12px}
+.xsp-seg button{font-size:15px;font-weight:600;padding:12px 4px}
+.xsp-pad{padding:10px 16px}
+.xsp-nm{font-size:26px;font-weight:600;letter-spacing:-.01em}
+.xsp-rl{font-size:15px}
 </style>
 <script>
 /* অ্যাপের সেটিংস (এই ফোনে সংরক্ষিত থাকে) */
@@ -1007,9 +1029,9 @@ function topHtml(b){
 }
 function dtotHtml(b,c){var i=S.day;return '<span>জমা <b>'+fmt(c.dayCash[i]||0)+'</b></span><span>বাকি <b class="due">'+fmt(c.dayDue[i]||0)+'</b></span><span>মিল <b>'+fmt(c.dayMeal[i]||0)+'</b></span>'}
 function navHtml(b){
-  var T=[['sum','সারসংক্ষেপ','sum'],['ent','এন্ট্রি','ent'],['grid','শিট','grid'],['bz','বাজার','cart'],['mem','সদস্য','users'],['khala','খালা','sum']],h='<div class="in gut tabs">';
+  var T=[['sum','সারসংক্ষেপ','sum'],['ent','এন্ট্রি','ent'],['grid','শিট','grid'],['bz','বাজার','cart'],['mem','সদস্য','users'],['khala','খালা','sum']],h='<div class="tabwrap'+(KHV||S.tab==='khala'?' rev':'')+'"><div class="in gut tabs">';
   T.forEach(function(t){h+='<button data-act="tab" data-t="'+t[0]+'" class="'+(S.tab===t[0]?'on':'')+'"'+(S.tab===t[0]?' aria-current="page"':'')+'>'+ic(t[2],22)+'<span>'+t[1]+'</span></button>'});
-  return h+'</div><button type="button" class="nvmore" data-more aria-label="মেনু">'+(window.xsDots||'⋮')+'</button>';
+  return h+'</div></div><button type="button" class="nvmore" data-more aria-label="মেনু">'+(window.xsDots||'⋮')+'</button>';
 }
 function mainHtml(b){
   var h='<div class="in gut">';
@@ -1802,6 +1824,39 @@ function mdFlip(before,focusId){
   });
 }
 function mdMove(id,dir){var b=cur();if(!b||!editable(b))return;var i=b.members.findIndex(function(m){return m.id===id});var j=i+dir;if(i<0||j<0||j>=b.members.length)return;var before=mdPos();var t=b.members[i];b.members[i]=b.members[j];b.members[j]=t;touch(b);render();mdFlip(before,id);}
+var KHV=false;
+function khSetRev(v){KHV=!!v;document.querySelectorAll('.tabwrap').forEach(function(w){w.classList.toggle('rev',KHV)})}
+(function(){
+  var G=null;
+  document.addEventListener('pointerdown',function(e){
+    if(e.target.closest&&e.target.closest('.nvmore'))return;
+    var w=e.target.closest&&e.target.closest('.tabwrap');if(!w)return;
+    var tr=w.querySelector('.tabs');
+    G={w:w,tr:tr,x:e.clientX,y:e.clientY,dx:0,lock:null,base:w.classList.contains('rev')?1:0,W:tr.offsetWidth};
+  },{passive:true});
+  window.addEventListener('pointermove',function(e){
+    if(!G)return;
+    var dx=e.clientX-G.x,dy=e.clientY-G.y;
+    if(G.lock===null){if(Math.abs(dx)<8&&Math.abs(dy)<8)return;G.lock=Math.abs(dx)>Math.abs(dy)?'h':'v'}
+    if(G.lock!=='h')return;
+    G.dx=dx;
+    var px=Math.max(-G.W/6,Math.min(0,-G.base*G.W/6+dx));
+    G.tr.style.transition='none';G.tr.style.transform='translateX('+px+'px)';
+  },{passive:true});
+  function end(){
+    if(!G)return;var g=G;G=null;
+    if(g.lock!=='h'){g.tr.style.transition='';g.tr.style.transform='';return}
+    var goRev=g.base?!(g.dx>40):(g.dx<-40);
+    if(S.tab==='khala')goRev=true;
+    var target=goRev?-g.W/6:0;
+    g.tr.style.transition='transform .34s cubic-bezier(.32,.72,0,1)';
+    g.tr.style.transform='translateX('+target+'px)';
+    khSetRev(goRev);
+    setTimeout(function(){g.tr.style.transition='';g.tr.style.transform=''},360);
+  }
+  window.addEventListener('pointerup',end);
+  window.addEventListener('pointercancel',end);
+})();
 var MD={drag:null};
 document.addEventListener('pointerdown',function(e){
   var h=e.target.closest&&e.target.closest('.mh');
