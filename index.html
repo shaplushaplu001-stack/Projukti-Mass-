@@ -14,6 +14,24 @@
 .inf h4{margin:0 0 4px;font-size:16px}
 .inf .row2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
 @media(max-width:420px){.inf .row2{grid-template-columns:1fr}}
+
+nav .tabs{grid-template-columns:repeat(6,1fr)}
+.kh-y{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 4px;font-size:17px}
+.kh-y button{width:40px;height:40px;border-radius:50%;font-size:22px;color:var(--accent);background:var(--accent-soft)}
+.kh-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.kh-m{text-align:left;padding:14px;border-radius:14px;background:var(--surface);border:1px solid var(--line)}
+.kh-m b{display:block;font-size:15px}
+.kh-m small{color:var(--muted);font-size:12px}
+.kh-h{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 4px}
+.kh-h button{color:var(--accent);font-weight:600}
+.kh-row{display:grid;grid-template-columns:34px 1fr auto auto;gap:8px;align-items:center;padding:10px 6px;border-bottom:1px solid var(--line)}
+.kh-row .nm{font-weight:600}
+.kh-row .dt{color:var(--muted);font-size:12px}
+.kh-p{padding:8px 12px;border-radius:12px;font-size:13px;font-weight:700;background:var(--accent-soft);color:var(--accent)}
+.kh-p.on{background:var(--accent);color:#fff}
+.kh-st{font-size:12px;font-weight:700;color:var(--muted)}
+.kh-st.on{color:var(--accent)}
+.kh-sum{margin-top:12px;padding:12px;border-radius:14px;background:var(--surface);border:1px solid var(--line);font-size:14px}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -989,12 +1007,13 @@ function topHtml(b){
 }
 function dtotHtml(b,c){var i=S.day;return '<span>জমা <b>'+fmt(c.dayCash[i]||0)+'</b></span><span>বাকি <b class="due">'+fmt(c.dayDue[i]||0)+'</b></span><span>মিল <b>'+fmt(c.dayMeal[i]||0)+'</b></span>'}
 function navHtml(b){
-  var T=[['sum','সারসংক্ষেপ','sum'],['ent','এন্ট্রি','ent'],['grid','শিট','grid'],['bz','বাজার','cart'],['mem','সদস্য','users']],h='<div class="in gut tabs">';
+  var T=[['sum','সারসংক্ষেপ','sum'],['ent','এন্ট্রি','ent'],['grid','শিট','grid'],['bz','বাজার','cart'],['mem','সদস্য','users'],['khala','খালা','sum']],h='<div class="in gut tabs">';
   T.forEach(function(t){h+='<button data-act="tab" data-t="'+t[0]+'" class="'+(S.tab===t[0]?'on':'')+'"'+(S.tab===t[0]?' aria-current="page"':'')+'>'+ic(t[2],22)+'<span>'+t[1]+'</span></button>'});
   return h+'</div><button type="button" class="nvmore" data-more aria-label="মেনু">'+(window.xsDots||'⋮')+'</button>';
 }
 function mainHtml(b){
   var h='<div class="in gut">';
+  if(S.tab==='khala')return '<div class="in gut">'+khalaHtml()+'</div>';
   if(!S.loaded)return h+'<div class="empty"><h3>খাতা লোড হচ্ছে…</h3><p>'+(S.slow?'সংযোগ ধীর। কিছুক্ষণ অপেক্ষা করুন।':'একটু অপেক্ষা করুন।')+'</p></div></div>';
   if(!b)return h+'<div class="card empty"><h3>প্রথম খাতা খুলুন</h3><p>প্রতি ১৫ দিনের জন্য আলাদা খাতা। সদস্য, জমা, মিল ও বাজার সব এক খাতায় থাকবে।</p>'+(canWrite()?'<button class="btn pri" data-act="newbook">'+ic('plus',18)+' নতুন খাতা</button>':'')+'</div></div>';
   if(!canWrite())h+='<div class="ban">আপনি শুধু দেখতে পারবেন, কিছু বদলাতে পারবেন না।</div>';
@@ -1621,8 +1640,63 @@ function xsTkSwitch(){
 }
 function xsTkToggle(){lsSet('xsTickOn',xsTkOn()?'0':'1');xsTickUpdate();xsRender()}
 
+/* ===== খালা বিল ===== */
+var KH={y:new Date().getFullYear(),m:-1,data:{},unsub:null,err:false};
+var KHM=['জানুয়ারি','ফেব্রুয়ারি','মার্চ','এপ্রিল','মে','জুন','জুলাই','আগস্ট','সেপ্টেম্বর','অক্টোবর','নভেম্বর','ডিসেম্বর'];
+function khBn(s){return String(s).replace(/[0-9]/g,function(d){return '০১২৩৪৫৬৭৮৯'[+d]})}
+function khCanEdit(){return (S.role==='owner'||S.role==='admin')&&!S.readOnly}
+function khKey(mid){return KH.y+'-'+(KH.m+1)+'-'+mid}
+function khMembers(){var b=cur();return (b&&b.members)||[]}
+function khWatch(){
+  if(KH.unsub||!fb||!fb.fs)return;
+  KH.unsub=onSnapshot(collection(fb.fs,'khalaBills'),function(snap){
+    var d={};snap.forEach(function(x){d[x.id]=x.data()});KH.data=d;KH.err=false;
+    if(S.tab==='khala')render();
+  },function(){KH.err=true;KH.unsub=null;if(S.tab==='khala')render()});
+}
+function khPaidCount(mo){var n=0;khMembers().forEach(function(m){var r=KH.data[KH.y+'-'+(mo+1)+'-'+m.id];if(r&&r.paid===true)n++});return n}
+function khalaHtml(){
+  khWatch();
+  var h='';
+  if(KH.err)h+='<div class="ban">খালা বিলের তথ্য আনা যাচ্ছে না, নেট চেক করুন।</div>';
+  if(KH.m<0){
+    h+='<div class="kh-y"><button data-act="khy" data-d="-1" aria-label="আগের সাল">‹</button><b>'+khBn(KH.y)+' সাল</b><button data-act="khy" data-d="1" aria-label="পরের সাল">›</button></div>';
+    h+='<div class="kh-grid">';
+    var total=khMembers().length;
+    KHM.forEach(function(n,i){
+      var p=khPaidCount(i);
+      h+='<button class="kh-m" data-act="khmon" data-i="'+i+'"><b>'+n+'</b><small>'+(total?khBn(p)+' / '+khBn(total)+' জন পেইড':'কোনো সদস্য নেই')+'</small></button>';
+    });
+    return h+'</div>';
+  }
+  var ms=khMembers(),ed=khCanEdit();
+  h+='<div class="kh-h"><button data-act="khback">‹ মাস</button><b>'+KHM[KH.m]+' '+khBn(KH.y)+'</b><span></span></div>';
+  if(!ms.length)return h+'<div class="card empty"><h3>কোনো সদস্য নেই</h3><p>আগে সদস্য ট্যাব থেকে নাম যোগ করুন।</p></div>';
+  ms.forEach(function(m,i){
+    var r=KH.data[khKey(m.id)],paid=!!(r&&r.paid===true),dt='';
+    if(paid&&r.paidAt){var p=String(r.paidAt).split('-');if(p.length===3)dt=khBn(p[2]+'/'+p[1]+'/'+p[0])}
+    h+='<div class="kh-row"><span class="nm">'+khBn(i+1)+'</span><div><div class="nm">'+esc(m.name)+'</div><div class="dt">'+(dt?'তারিখ: '+dt:'')+'</div></div><span>'+fmt(300)+'</span>';
+    if(ed)h+='<button class="kh-p'+(paid?' on':'')+'" data-act="khpaid" data-id="'+esc(m.id)+'">'+(paid?'পেইড ✓':'পেইড')+'</button>';
+    else h+='<span class="kh-st'+(paid?' on':'')+'">'+(paid?'পেইড':'বাকি')+'</span>';
+    h+='</div>';
+  });
+  var pc=ms.filter(function(m){var r=KH.data[khKey(m.id)];return r&&r.paid===true}).length;
+  return h+'<div class="kh-sum">মোট পেইড: <b>'+khBn(pc)+' / '+khBn(ms.length)+'</b> জন · মোট '+fmt(pc*300)+'</div>';
+}
+Object.assign(A,{
+  khy:function(t){KH.y+=+t.dataset.d;render()},
+  khmon:function(t){KH.m=+t.dataset.i;render();window.scrollTo(0,0)},
+  khback:function(){KH.m=-1;render()},
+  khpaid:function(t){
+    if(!khCanEdit()){toast('শুধু মালিক ও অ্যাডমিন বদলাতে পারবেন');return}
+    var k=khKey(t.dataset.id),r=KH.data[k],on=!(r&&r.paid===true);
+    var today=new Date().toISOString().slice(0,10);
+    setDoc(doc(fb.fs,'khalaBills',k),{year:KH.y,month:KH.m+1,paid:on,paidAt:on?today:'',amount:300,updated:serverTimestamp()})
+      .catch(function(){toast('সেভ হয়নি, নেট চেক করুন')});
+  }
+});
 var __tabLast=null,__tabLastTab=null,__gridLast=null,__pgTimer=null,__slide=null;
-var XS_TABS=['sum','ent','grid','bz','mem'],XS_GRIDS=['dep','meal','bz','st','info'];
+var XS_TABS=['sum','ent','grid','bz','mem','khala'],XS_GRIDS=['dep','meal','bz','st','info'];
 function xsReduce(){return window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches}
 /* পুরনো পেজের ছবি (ক্লোন) তুলে রাখা — রেন্ডারের আগে */
 function xsSnap(m,sub,dir){
@@ -1821,9 +1895,26 @@ function xsGone(){if(XS.me)setDoc(doc(fb.fs,'presence',XS.me),{state:'off',lastS
 window.addEventListener('offline',function(){xsGone();xsCalc()});
 window.addEventListener('online',function(){xsBeat();xsCalc()});
 document.addEventListener('visibilitychange',function(){if(!document.hidden)xsBeat()});
-function xsAskPerm(){try{if('Notification' in window&&Notification.permission==='default'){var r=Notification.requestPermission(function(){xsPushReg()});if(r&&r.then)r.then(function(){xsPushReg()})}}catch(e){}}
+function xsAskPerm(){if(xsIsNative())return;try{if('Notification' in window&&Notification.permission==='default'){var r=Notification.requestPermission(function(){xsPushReg()});if(r&&r.then)r.then(function(){xsPushReg()})}}catch(e){}}
 /* অ্যাপ বন্ধ থাকলেও নোটিফিকেশন: এই ফোনের FCM টোকেন Firestore-এ রাখা হয়, সার্ভার (Cloud Function) সেটায় পাঠায় */
+/* আসল Android অ্যাপে (Capacitor) নেটিভ পুশ */
+var XSN=false;
+function xsIsNative(){try{return !!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform())}catch(e){return false}}
+async function xsNativeReg(){
+  var PN=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.PushNotifications;if(!PN)return;
+  try{
+    await PN.createChannel({id:'mess',name:'মেস হিসাব',description:'চ্যাট ও নোটিস',importance:5,visibility:1,vibration:true,sound:'default'});
+    var p=await PN.checkPermissions();
+    if(p.receive!=='granted')p=await PN.requestPermissions();
+    if(p.receive!=='granted')return;
+    if(!XSN){XSN=true;
+      PN.addListener('registration',function(t){if(!XS.me||!t||!t.value)return;XS.tok=t.value;setDoc(doc(fb.fs,'fcmTokens',t.value),{uid:XS.me,updated:serverTimestamp()}).catch(function(){})});
+    }
+    await PN.register();
+  }catch(e){}
+}
 async function xsPushReg(){
+  if(xsIsNative()){if(XS.me)xsNativeReg();return}
   try{
     if(!XS.me||!('Notification' in window)||Notification.permission!=='granted'||!('serviceWorker' in navigator))return;
     var key=FBX.vapidKey;if(!key||/PASTE/.test(key))return;

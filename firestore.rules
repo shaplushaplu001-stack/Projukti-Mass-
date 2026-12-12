@@ -110,6 +110,16 @@ service cloud.firestore {
         && (resource.data.uid == request.auth.uid || boss());
     }
 
+
+    // খালা বিল: সক্রিয় সবাই দেখবে; শুধু মালিক/অ্যাডমিন লিখবে/বদলাবে। মুছা যাবে না (স্থায়ী সেভ)
+    match /khalaBills/{docId} {
+      allow read: if activeUser();
+      allow create, update: if boss()
+        && request.resource.data.keys().hasOnly(['year','month','paid','paidAt','amount','updated'])
+        && request.resource.data.amount == 300;
+      allow delete: if false;
+    }
+
     // অনলাইন স্ট্যাটাস: সবাই দেখবে, নিজেরটা শুধু লিখবে
     match /presence/{uid} {
       allow read: if activeUser();
