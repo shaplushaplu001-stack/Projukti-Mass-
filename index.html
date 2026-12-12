@@ -342,7 +342,7 @@ body.na-lens nav .tabs button.on{background:var(--accent-soft);border-radius:16p
 <script>
 /* অ্যাপের সেটিংস (এই ফোনে সংরক্ষিত থাকে) */
 var XSP=(function(){
-  var D={all:false,page:false,sub:false,date:true,sheet:true,glass:'mid',lens:true,theme:'auto',snd:true,vib:true},o={};
+  var D={all:false,page:false,sub:false,date:true,sheet:true,glass:'mid',lens:true,theme:'auto',snd:true,vib:true,vibLv:'mid'},o={};
   try{o=JSON.parse(localStorage.getItem('xsPrefs')||'{}')||{}}catch(e){}
   for(var k in D)if(!(k in o))o[k]=D[k];
   return o;
@@ -358,7 +358,25 @@ function xsApplyPrefs(){
 function xsSavePrefs(){try{localStorage.setItem('xsPrefs',JSON.stringify(XSP))}catch(e){}}
 function xsPageAnim(){return !XSP.all&&XSP.page}
 function xsSubAnim(){return !XSP.all&&XSP.sub}
-function xsVib(p){if(XSP.vib!==false&&navigator.vibrate)try{navigator.vibrate(p)}catch(e){}}
+var XS_HP={tick:[7],select:[11],on:[9,26,15],off:[10],ok:[12,38,22],warn:[28,48,28],lift:[24],notice:[300,120,300]};
+function xsHaptic(k){
+  if(XSP.vib===false||!navigator.vibrate)return;
+  var p=XS_HP[k]||XS_HP.tick,f={low:.6,mid:1,high:1.6}[XSP.vibLv]||1;
+  try{navigator.vibrate(p.map(function(v,i){return i%2?v:Math.max(4,Math.round(v*f))}))}catch(e){}
+}
+var __hpT=0;
+document.addEventListener('click',function(e){
+  var t=e.target.closest&&e.target.closest('button,[role=button],.dchip,.bk,.qc,tr[data-act],[data-act]');
+  if(!t||t.disabled)return;
+  var n=Date.now();if(n-__hpT<60)return;__hpT=n;
+  var a=t.getAttribute('data-act')||'',k='tick';
+  if(t.classList.contains('xsp-sw')||t.classList.contains('xs-tksw'))k=(t.classList.contains('on')?'off':'on');
+  else if(/del|remove|logout|trash|close$/.test(a)||t.hasAttribute('data-xsa')&&/logout|cvdel/.test(t.getAttribute('data-xsa')))k='warn';
+  else if(t.closest('nav')||t.hasAttribute('data-nav')||t.hasAttribute('data-more'))k='select';
+  else if(t.type==='submit'||t.classList.contains('pri'))k='ok';
+  else if(t.classList.contains('dchip'))k='select';
+  xsHaptic(k);
+},true);
 (function(){var r=document.documentElement;if(XSP.theme==='light'||XSP.theme==='dark')r.setAttribute('data-theme',XSP.theme)})();
 document.addEventListener('DOMContentLoaded',xsApplyPrefs);
 (function(){
@@ -414,6 +432,7 @@ document.addEventListener('DOMContentLoaded',xsApplyPrefs);
     },
     settings:function(){
       return {t:'সেটিংস',h:
+        row('user','অ্যাকাউন্ট','নাম, ছবি, ইমেইল, পাসওয়ার্ড বদলান','data-xsa="prof"')+
         row('anim','অ্যানিমেশন','ট্যাব স্লাইড, তারিখ ও মেনু খোলার নড়াচড়া','data-nav="anim"')+
         row('drop','লিকুইড গ্লাস','নিচের বারের পানির ড্রপ ও তার গতি','data-nav="glass"')+
         row('moon','ডিসপ্লে','থিম: '+TH[XSP.theme],'data-nav="display"')+
@@ -444,7 +463,9 @@ document.addEventListener('DOMContentLoaded',xsApplyPrefs);
       return {t:'নোটিফিকেশন',h:
         '<div class="xsr"><span class="tt"><b>নোটিস পপ-আপ দেখাও</b><small>ওপরে চলমান নোটিস বার</small></span><button type="button" class="xsp-sw'+(tk?' on':'')+'" data-xsa="tk" role="switch" aria-checked="'+tk+'" aria-label="নোটিস পপ-আপ"><i></i></button></div>'+
         sw('snd','নোটিফিকেশন সাউন্ড','নতুন মেসেজ বা নোটিস এলে শব্দ',false)+
-        sw('vib','কম্পন','নোটিস এলে ও সদস্য সাজানোর সময় ভাইব্রেশন',false)};
+        sw('vib','কম্পন (ভাইব্রেশন)','বাটন চাপা, ট্যাব বদল ও নোটিসে অনুভূতি',false)+
+        '<div class="xsp-sec">কম্পনের জোর</div>'+
+        seg('data-xsv',XSP.vibLv,[['low','হালকা'],['mid','মাঝারি'],['high','জোরালো']],!XSP.vib,'কম্পনের জোর')};
     },
     info:function(){
       var h;
@@ -483,13 +504,14 @@ document.addEventListener('DOMContentLoaded',xsApplyPrefs);
     if(stack.length)popTop();
   });
   document.addEventListener('click',function(e){
-    var t=e.target.closest&&e.target.closest('[data-more],[data-nav],[data-xsb],[data-xsp],[data-xsg],[data-xst],[data-xsa]');if(!t)return;
+    var t=e.target.closest&&e.target.closest('[data-more],[data-nav],[data-xsb],[data-xsp],[data-xsg],[data-xsv],[data-xst],[data-xsa]');if(!t)return;
     if(t.hasAttribute('data-more'))return push('menu');
     if(t.hasAttribute('data-nav'))return push(t.getAttribute('data-nav'));
     if(t.hasAttribute('data-xsb')){try{history.back()}catch(_){popTop()}return}
     var k=t.getAttribute('data-xsp');
     if(k){XSP[k]=!XSP[k];xsSavePrefs();xsApplyPrefs();refresh();return}
     var g=t.getAttribute('data-xsg');if(g){XSP.glass=g;xsSavePrefs();xsApplyPrefs();refresh();return}
+    var vl=t.getAttribute('data-xsv');if(vl){XSP.vibLv=vl;xsSavePrefs();refresh();xsHaptic('ok');return}
     var th=t.getAttribute('data-xst');if(th){XSP.theme=th;xsSavePrefs();xsApplyPrefs();refresh();return}
     var a=t.getAttribute('data-xsa');
     if(a==='tk'){xsApp.tkToggle();refresh();return}
@@ -578,9 +600,9 @@ function attach(key,row,rest,grow){
     if(!n.down||(window.XSP&&XSP.lens===false))return;
     if(!st.drag){
       if(Math.abs(e.clientX-n.sx)<6)return;
-      st.drag=true;n.moved=true;try{row.setPointerCapture(e.pointerId)}catch(_){}
+      st.drag=true;n.moved=true;n.hp=st.idx;try{row.setPointerCapture(e.pointerId)}catch(_){}
     }
-    st.tx=px(n,e);wake();
+    st.tx=px(n,e);var hi=pick(n.g,st.tx);if(hi!==n.hp){n.hp=hi;if(window.xsHaptic)xsHaptic('tick')}wake();
   });
   row.addEventListener('pointerup',function(e){
     if(!n.down)return;n.down=false;
@@ -1513,7 +1535,7 @@ function xsMount(){
   xsStyle();
   if(document.getElementById('xs-bar'))return;
   var bar=document.createElement('div');bar.id='xs-bar';bar.hidden=true;
-  bar.innerHTML='<button type="button" id="xs-mebtn">আমি</button><button type="button" id="xs-online">০ জন অনলাইন</button>'+
+  bar.innerHTML='<button type="button" id="xs-online">০ জন অনলাইন</button>'+
     '<button type="button" id="xs-chatbtn">চ্যাট<span class="xs-badge" id="xs-chatbadge" hidden>0</span></button>'+
     '<button type="button" id="xs-noticebtn">নোটিস<span class="xs-badge" id="xs-noticebadge" hidden>0</span></button>';
   var mainEl=document.getElementById('main');
@@ -1716,7 +1738,7 @@ document.addEventListener('pointerdown',function(e){
   MD.drag={row:row,y:e.clientY,moved:false};
   row.classList.add('lifting');
   try{h.setPointerCapture(e.pointerId)}catch(_){}
-  xsVib(10);
+  xsHaptic('lift');
 },{passive:false});
 window.addEventListener('pointermove',function(e){
   var d=MD.drag;if(!d)return;
@@ -1828,7 +1850,7 @@ function xsNotify(snap,kind){
   var news=snap.docChanges().filter(function(ch){if(ch.type!=='added'||ch.doc.metadata.hasPendingWrites)return false;var v=ch.doc.data();return v.uid!==XS.me&&xsTs(v.createdAt)>=XS.t0});
   if(!news.length)return;
   var al=kind==='notice';
-  if(!document.hidden){xsSnd(al?'notice':'recv');if(al)xsVib([300,120,300])}
+  if(!document.hidden){xsSnd(al?'notice':'recv');if(al)xsHaptic('notice')}
   if(!('Notification' in window)||Notification.permission!=='granted'||(!document.hidden&&XS.view===kind))return;
   news.forEach(function(ch){var v=ch.doc.data(),t=(al?'⚠️ নতুন নোটিস — ':'💬 ')+(v.label||''),o={body:String(v.text||'').slice(0,180),icon:'icon-192.png',badge:'icon-192.png',tag:al?'notice-'+ch.doc.id:'chat',renotify:true,silent:false,vibrate:al?[400,150,400,150,400]:[120],requireInteraction:al,data:{kind:kind}};
     if(navigator.serviceWorker&&navigator.serviceWorker.controller)navigator.serviceWorker.ready.then(function(r){r.showNotification(t,o)}).catch(function(){});
@@ -1917,8 +1939,6 @@ var xsWait=setInterval(function(){
   onAuthStateChanged(fb.auth,function(u){if(u)xsStart(u);else xsStop()});
 },200);
 
-})();
-
 window.xsApp={
   infoBody:function(){var b=cur();if(!b)return '<div class="card empty"><h3>কোনো খাতা নেই</h3><p>আগে একটা খাতা খুলুন।</p></div>';return infoHtml(b,editable(b))},
   me:function(){var m=xsU(XS.me)||{};return {name:m.name||S.user||'',photo:m.photo||'',role:ROLE_LABEL[S.role]||ROLE[S.role]||''}},
@@ -1927,6 +1947,8 @@ window.xsApp={
   tkOn:function(){return xsTkOn()},
   tkToggle:function(){xsTkToggle()}
 };
+
+})();
 </script>
 </body>
 </html>
