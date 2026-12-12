@@ -378,6 +378,38 @@ nav .tabwrap.rev .tabs{transform:translateX(-16.6667%)}
 .xsp-pad{padding:10px 16px}
 .xsp-nm{font-size:26px;font-weight:600;letter-spacing:-.01em}
 .xsp-rl{font-size:15px}
+.xsr{padding:14px 20px;gap:16px}
+.xsr .ic{width:40px;height:40px;border-radius:12px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;flex:none}
+.xsr.red .ic{background:rgba(220,38,38,.12);color:var(--bad)}
+.cvm{position:absolute;right:12px;top:calc(env(safe-area-inset-top,0px) + 60px);background:var(--surface2);border:1px solid var(--line);border-radius:14px;padding:8px;box-shadow:0 8px 24px rgba(0,0,0,.25);z-index:4;min-width:210px;display:flex;flex-direction:column;gap:4px}
+.cvm p{margin:6px 8px 4px;font-size:14px;color:var(--fg)}
+.cvb{border:0;background:transparent;color:var(--fg);text-align:left;padding:11px 12px;border-radius:10px;font-size:15px;font-weight:500}
+.cvb.red{color:var(--bad)}
+.cvb:active{background:var(--surface)}
+.xsr .ic.ic-user,.xsp-hi.ic-user{background:rgba(67,56,202,.14);color:#4338CA}
+.xsr .ic.ic-gear,.xsp-hi.ic-gear{background:rgba(100,116,139,.18);color:#475569}
+.xsr .ic.ic-info,.xsp-hi.ic-info{background:rgba(5,150,105,.14);color:#047857}
+.xsr .ic.ic-out,.xsp-hi.ic-out{background:rgba(220,38,38,.13);color:#DC2626}
+.xsr .ic.ic-anim,.xsp-hi.ic-anim{background:rgba(124,58,237,.14);color:#6D28D9}
+.xsr .ic.ic-drop,.xsp-hi.ic-drop{background:rgba(13,148,136,.15);color:#0F766E}
+.xsr .ic.ic-moon,.xsp-hi.ic-moon{background:rgba(234,88,12,.14);color:#C2410C}
+.xsr .ic.ic-bell,.xsp-hi.ic-bell{background:rgba(219,39,119,.13);color:#BE185D}
+.xsr .ic.ic-globe,.xsp-hi.ic-globe{background:rgba(37,99,235,.14);color:#1D4ED8}
+.xsp-hi{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;flex:none;margin-right:6px}
+.xsp-h b{font-size:21px}
+.xsr .chv{color:var(--muted);opacity:.6;flex:none;margin-left:6px;display:grid;place-items:center}
+/* ডিজাইন ২: কার্ড */
+.xsp.sd-card .xsp-c{padding:6px 0 40px}
+.xsp.sd-card .xsr{margin:8px 14px;border:1px solid var(--line);border-radius:16px;border-bottom-width:1px;padding:14px 16px;background:var(--surface)}
+.xsp.sd-card .xsr+.xsr{margin-top:8px}
+.xsp.sd-card .xsp-sec{padding:20px 22px 2px}
+.xsp.sd-card .xsp-seg,.xsp.sd-card .xsp-note{margin-left:14px;margin-right:14px}
+/* ডিজাইন ৩: মিনিমাল */
+.xsp.sd-min .xsr{padding:17px 22px;gap:14px;background:transparent}
+.xsp.sd-min .xsr .ic,.xsp.sd-min .xsp-hi{display:none}
+.xsp.sd-min .xsr .tt b{font-weight:400;font-size:17px}
+.xsp.sd-min .xsr .chv{opacity:.4}
+.xsp.sd-min .xsp-sec{color:var(--muted);text-transform:uppercase;letter-spacing:.08em;font-size:12px;padding-top:24px}
 </style>
 <script>
 /* অ্যাপের সেটিংস (এই ফোনে সংরক্ষিত থাকে) */
@@ -387,8 +419,22 @@ var XSP=(function(){
   for(var k in D)if(!(k in o))o[k]=D[k];
   return o;
 })();
+if(!XSP.accent)XSP.accent='app';if(!XSP.lang)XSP.lang='bn';if(!XSP.sdesign)XSP.sdesign='wa';
+var __cvAsk=0;
+var XS_ACC={blue:['#2747B5','#E7ECFA'],green:['#0F9D58','#E3F5EA'],purple:['#7C3AED','#EFE7FD'],rose:['#E11D48','#FDE8EE']};
+function xsAccent(){var r=document.documentElement.style,a=XS_ACC[XSP.accent];if(a){r.setProperty('--accent',a[0]);r.setProperty('--accent-soft',a[1])}else{r.removeProperty('--accent');r.removeProperty('--accent-soft')}}
+var XS_EN={'সারসংক্ষেপ':'Summary','এন্ট্রি':'Entry','শিট':'Sheet','বাজার':'Bazar','সদস্য':'Members','খালা':'Khala','সেটিংস':'Settings','অ্যাকাউন্ট':'Account','অ্যানিমেশন':'Animation','লিকুইড গ্লাস':'Liquid glass','ডিসপ্লে':'Display','নোটিফিকেশন':'Notifications','প্রোফাইল':'Profile','সবার তথ্য':'Members info','লগআউট':'Log out','ভাষা':'Language','ভাষা / Language':'Language','থিম':'Theme','থিমের রং':'Theme colour','অটো':'Auto','লাইট':'Light','ডার্ক':'Dark','মেনু':'Menu','অ্যাপের':'App','নীল':'Blue','সবুজ':'Green','বেগুনি':'Purple','গোলাপি':'Pink','বাংলা':'Bangla','English':'English','ভাষা বাছুন':'Choose language','মেনু ও সেটিংস':'Menu','মেস হিসাব':'Mess Hisab','আমি':'Me','নাম, ছবি, পাসওয়ার্ড বদলান':'Name, photo, change password','অ্যানিমেশন, লিকুইড গ্লাস, থিম, সাউন্ড':'Animation, liquid glass, theme, sound','সদস্যদের ফোন, ডিপার্টমেন্ট, অভিভাবক, ঠিকানা':'Member phones, department, guardian, address','এই ফোন থেকে বেরিয়ে যান':'Sign out from this phone','নাম, ছবি, ইমেইল, পাসওয়ার্ড বদলান':'Name, photo, email, change password','ট্যাব স্লাইড, তারিখ ও মেনু খোলার নড়াচড়া':'Tab slide, date and menu opening motion','নিচের বারের পানির ড্রপ ও তার গতি':'Water drop on the bottom bar and its speed','অটো (ফোনের মতো)':'Auto (follows phone)','থিম: ':'Theme: ','সব অ্যানিমেশন বন্ধ':'Turn off all animations','অ্যাপ হ্যাং বা গ্লিচ করলে এটি চালু করুন':'Turn this on if the app hangs or glitches','আলাদা করে ঠিক করুন':'Adjust separately','ট্যাব বদলের স্লাইড':'Tab change slide','নিচের ট্যাব বদলালে পাশে সরে যাওয়া':'Slides sideways when you change bottom tabs','শিট ও উপ-পেজের স্লাইড':'Sheet and sub-page slide','জমা, মিল, বাজার, হিসাব বদলের স্লাইড':'Slide when switching deposit, meal, bazar or summary','তারিখ বদলের অ্যানিমেশন':'Date change animation','এন্ট্রিতে তারিখ বদলালে পিল ও সংখ্যার নড়াচড়া':'Pill and number motion when the date changes','পেজ ও শিট খোলার অ্যানিমেশন':'Page and sheet opening animation','মেনু, সেটিংস ও নিচের শিট নড়ে ওঠা':'Menu, settings and bottom sheet motion','গ্লাস ড্রপ':'Glass drop','বন্ধ করলে নিচের বারে শুধু সাধারণ হাইলাইট থাকবে':'When off, the bottom bar shows only a simple highlight','গ্লাসের গতি':'Glass speed','ধীর':'Slow','মাঝারি':'Medium','দ্রুত':'Fast','ট্যাপ করলে গ্লাস এই গতিতে যায়। আঙুল দিয়ে টেনে নিলে সবসময় আঙুলের সাথে চলে।':'Tap moves the glass at this speed. When you drag it, it always follows your finger.','অটো দিলে ফোনের লাইট বা ডার্ক মোড অনুযায়ী চলবে।':"Auto follows your phone's light or dark mode.",'থিমের রং':'Theme colour','রং বদলালে বাটন, ট্যাব ও হেডিং সেই রঙে দেখাবে।':'Changing the colour updates buttons, tabs and headings.','নোটিস পপ-আপ দেখাও':'Show notice pop-up','ওপরে চলমান নোটিস বার':'Running notice bar at the top','নোটিস পপ-আপ':'Notice pop-up','নোটিফিকেশন সাউন্ড':'Notification sound','নতুন মেসেজ বা নোটিস এলে শব্দ':'Sound when a new message or notice arrives','কম্পন (ভাইব্রেশন)':'Vibration','বাটন চাপা, ট্যাব বদল ও নোটিসে অনুভূতি':'Feel on button press, tab change and notice','কম্পনের জোর':'Vibration strength','হালকা':'Light','জোরালো':'Strong','ভাষা বাছুন':'Choose language','ভাষা বদলালে অ্যাপ নতুন করে লোড হবে।':'The app reloads when you change language.','তথ্য দেখা যাচ্ছে না।':'Info cannot be shown.','কভার ছবিটি মুছে ফেলবেন?':'Remove the cover photo?','হ্যাঁ, মুছুন':'Yes, remove','বাতিল':'Cancel','কভার ছবি মুছুন':'Remove cover photo','কভার অপশন':'Cover options','পেছনে':'Back','সেটিংসের ডিজাইন':'Settings design','ক্লাসিক':'Classic','কার্ড':'Card','মিনিমাল':'Minimal','ক্লাসিক: হোয়াটসঅ্যাপের মতো আইকন সারি। কার্ড: গ্রুপ করা কার্ড। মিনিমাল: শুধু লেখা, আইকন ছাড়া।':'Classic: WhatsApp-style icon rows. Card: grouped cards. Minimal: text only, no icons.','ব্যাকগ্রাউন্ড':'Background'};
+var XS_EN_KEYS=null;
+function xsTH(h){
+  if(!XSP||XSP.lang!=='en')return h;
+  if(!XS_EN_KEYS)XS_EN_KEYS=Object.keys(XS_EN).sort(function(a,b){return b.length-a.length});
+  for(var i=0;i<XS_EN_KEYS.length;i++){var k=XS_EN_KEYS[i];h=h.split(k).join(XS_EN[k])}
+  return h;
+}
+function xsT(s){return (XSP&&XSP.lang==='en'&&XS_EN[s])||s}
 var XS_GP={slow:{k:.06,d:.82},mid:{k:.085,d:.8},fast:{k:.2,d:.62}};
 function xsApplyPrefs(){
+  xsAccent();
   var c=document.body.classList,r=document.documentElement;
   c.toggle('na-all',!!XSP.all);c.toggle('na-sheet',XSP.all||!XSP.sheet);c.toggle('na-date',XSP.all||!XSP.date);c.toggle('na-lens',!XSP.lens);
   if(XSP.theme==='light'||XSP.theme==='dark')r.setAttribute('data-theme',XSP.theme);else r.removeAttribute('data-theme');
@@ -432,7 +478,8 @@ document.addEventListener('DOMContentLoaded',xsApplyPrefs);
     moon:'<path d="M20 14.5A8 8 0 019.5 4 8.5 8.5 0 1020 14.5z"/>',
     bell:'<path d="M6 9a6 6 0 1112 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9zM10 20a2 2 0 004 0"/>',
     back:'<path d="M15 5l-7 7 7 7"/>',
-    chev:'<path d="M6 9l6 6 6-6"/>'
+    chev:'<path d="M6 9l6 6 6-6"/>',
+    globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/>'
   };
   window.xsDots=SV('<circle cx="12" cy="5" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="19" r="1.3" fill="currentColor"/>',22);
   var DT="<svg xmlns='http://www.w3.org/2000/svg' width='230' height='230' fill='none' stroke='rgba(128,142,175,.34)' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='30' cy='34' r='11'/><path d='M80 20l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1z'/><path d='M140 30q10-14 20 0t20 0'/><rect x='190' y='18' width='24' height='24' rx='6'/><path d='M22 96l14 24H8z'/><circle cx='88' cy='108' r='15'/><path d='M88 100v16M80 108h16'/><path d='M152 96c0-9 14-9 14 0 0 9-14 18-14 18s-14-9-14-18c0-9 14-9 14 0z'/><path d='M196 100l16 16M212 100l-16 16'/><path d='M20 170h26M33 157v26'/><rect x='80' y='158' width='28' height='22' rx='4'/><path d='M120 190q10-22 22 0'/><circle cx='176' cy='170' r='7'/><path d='M200 160q14 8 0 22'/><circle cx='120' cy='140' r='3'/><circle cx='60' cy='62' r='3'/><circle cx='170' cy='70' r='3'/><circle cx='216' cy='210' r='3'/></svg>";
@@ -440,13 +487,13 @@ document.addEventListener('DOMContentLoaded',xsApplyPrefs);
 
   var stack=[],ignore=0;
   function esc(t){return String(t==null?'':t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
-  function row(ic,t,s,attr,cls){return '<button type="button" class="xsr'+(cls?' '+cls:'')+'" '+attr+'><span class="ic">'+SV(P[ic],28)+'</span><span class="tt"><b>'+t+'</b>'+(s?'<small>'+s+'</small>':'')+'</span></button>'}
-  function sw(k,t,s,dis,inv){
+  function row(ic,t,s,attr,cls){t=xsT(t);s=xsT(s);return '<button type="button" class="xsr'+(cls?' '+cls:'')+'" '+attr+'><span class="ic ic-'+ic+'">'+SV(P[ic],28)+'</span><span class="tt"><b>'+t+'</b>'+(s?'<small>'+s+'</small>':'')+'</span><span class="chv">'+SV(P.chev,18)+'</span></button>'}
+  function sw(k,t,s,dis,inv){t=xsT(t);s=xsT(s);
     var on=inv?!XSP[k]:!!XSP[k];
     return '<div class="xsr'+(dis?' dis':'')+'"><span class="tt"><b>'+t+'</b><small>'+s+'</small></span><button type="button" class="xsp-sw'+(on?' on':'')+'" data-xsp="'+k+'" role="switch" aria-checked="'+on+'" aria-label="'+t+'"><i></i></button></div>';
   }
   function seg(attr,cur,list,dis,label){
-    return '<div class="xsp-seg'+(dis?' dis':'')+'" role="radiogroup" aria-label="'+label+'">'+list.map(function(g){return '<button type="button" '+attr+'="'+g[0]+'" class="'+(cur===g[0]?'on':'')+'" role="radio" aria-checked="'+(cur===g[0])+'">'+g[1]+'</button>'}).join('')+'</div>';
+    return '<div class="xsp-seg'+(dis?' dis':'')+'" role="radiogroup" aria-label="'+label+'">'+list.map(function(g){return '<button type="button" '+attr+'="'+g[0]+'" class="'+(cur===g[0]?'on':'')+'" role="radio" aria-checked="'+(cur===g[0])+'">'+xsT(g[1])+'</button>'}).join('')+'</div>';
   }
   function avatar(){
     var m=(window.xsApp&&xsApp.me())||{};
@@ -457,12 +504,13 @@ document.addEventListener('DOMContentLoaded',xsApplyPrefs);
     menu:function(){
       var a=avatar(),cv=null;try{cv=localStorage.getItem('xsCover')}catch(e){}
       var ic=function(p){return SV(p,24)};
+      var CVM=!cv||!__cvAsk?'':'<div class="cvm">'+(__cvAsk===2?'<p>কভার ছবিটি মুছে ফেলবেন?</p><button type="button" class="cvb red" data-xsa="cvdel">হ্যাঁ, মুছুন</button><button type="button" class="cvb" data-xsa="cvno">বাতিল</button>':'<button type="button" class="cvb red" data-xsa="cvask">কভার ছবি মুছুন</button>')+'</div>';
       var top='<div class="xsp-top '+(cv?'ph':'dd')+'" style="background-image:'+(cv?'url('+cv+')':DOODLE)+'">'+
         '<div class="xsp-bar"><button type="button" data-xsb aria-label="পেছনে">'+ic(P.back)+'</button><span class="g">'+
-        (cv?'<button type="button" data-xsa="cvdel" aria-label="ব্যাকগ্রাউন্ড সরান">'+ic('<path d="M6 6l12 12M18 6L6 18"/>')+'</button>':'')+
+        (cv?'<button type="button" data-xsa="cvmenu" aria-label="কভার অপশন">'+window.xsDots+'</button>':'')+
         '<button type="button" data-xsa="cv" aria-label="ব্যাকগ্রাউন্ড ছবি বদলান">'+ic('<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M21 16l-5-5-8 8"/>')+'</button>'+
         '<button type="button" data-xsa="prof" aria-label="প্রোফাইল এডিট">'+ic('<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>')+'</button></span></div>'+
-        '<span class="xsp-bub">'+esc(a.m.role||'মেস হিসাব')+'</span></div>'+
+        CVM+'<span class="xsp-bub">'+esc(a.m.role||'মেস হিসাব')+'</span></div>'+
         '<input type="file" id="xsp-cv-f" accept="image/*" hidden>';
       return {t:'মেনু',h:top+'<button type="button" class="xsp-me" data-xsa="prof" aria-label="প্রোফাইল বদলান">'+a.h+'<span class="xsp-nm">'+esc(a.m.name||'আমি')+SV(P.chev,22)+'</span></button>'+
         row('user','প্রোফাইল','নাম, ছবি, পাসওয়ার্ড বদলান','data-xsa="prof"')+
@@ -475,7 +523,7 @@ document.addEventListener('DOMContentLoaded',xsApplyPrefs);
         row('user','অ্যাকাউন্ট','নাম, ছবি, ইমেইল, পাসওয়ার্ড বদলান','data-xsa="prof"')+
         row('anim','অ্যানিমেশন','ট্যাব স্লাইড, তারিখ ও মেনু খোলার নড়াচড়া','data-nav="anim"')+
         row('drop','লিকুইড গ্লাস','নিচের বারের পানির ড্রপ ও তার গতি','data-nav="glass"')+
-        row('moon','ডিসপ্লে','থিম: '+TH[XSP.theme],'data-nav="display"')+
+        row('globe','ভাষা / Language',XSP.lang==='en'?'English':'বাংলা','data-nav="lang"')+row('moon','ডিসপ্লে','থিম: '+TH[XSP.theme],'data-nav="display"')+
         row('bell','নোটিফিকেশন','নোটিস পপ-আপ, সাউন্ড ও কম্পন','data-nav="notif"')};
     },
     anim:function(){
@@ -496,8 +544,9 @@ document.addEventListener('DOMContentLoaded',xsApplyPrefs);
     },
     display:function(){
       return {t:'ডিসপ্লে',h:'<div class="xsp-sec">থিম</div>'+seg('data-xst',XSP.theme,[['auto','অটো'],['light','লাইট'],['dark','ডার্ক']],false,'থিম')+
-        '<div class="xsp-note">অটো দিলে ফোনের লাইট বা ডার্ক মোড অনুযায়ী চলবে।</div>'};
+        '<div class="xsp-note">অটো দিলে ফোনের লাইট বা ডার্ক মোড অনুযায়ী চলবে।</div>'+'<div class="xsp-sec">থিমের রং</div>'+seg('data-xsc',XSP.accent,[['app','অ্যাপের'],['blue','নীল'],['green','সবুজ'],['purple','বেগুনি'],['rose','গোলাপি']],false,'থিমের রং')+'<div class="xsp-note">রং বদলালে বাটন, ট্যাব ও হেডিং সেই রঙে দেখাবে।</div>'+'<div class="xsp-sec">সেটিংসের ডিজাইন</div>'+seg('data-xsd',XSP.sdesign,[['wa','ক্লাসিক'],['card','কার্ড'],['min','মিনিমাল']],false,'সেটিংসের ডিজাইন')+'<div class="xsp-note">ক্লাসিক: হোয়াটসঅ্যাপের মতো আইকন সারি। কার্ড: গ্রুপ করা কার্ড। মিনিমাল: শুধু লেখা, আইকন ছাড়া।</div>'};
     },
+    lang:function(){return {t:'ভাষা',h:'<div class="xsp-sec">ভাষা বাছুন</div>'+seg('data-xsl',XSP.lang,[['bn','বাংলা'],['en','English']],false,'ভাষা')+'<div class="xsp-note">ভাষা বদলালে অ্যাপ নতুন করে লোড হবে।</div>'}},
     notif:function(){
       var tk=window.xsApp?xsApp.tkOn():true;
       return {t:'নোটিফিকেশন',h:
@@ -513,11 +562,12 @@ document.addEventListener('DOMContentLoaded',xsApplyPrefs);
       return {t:'সবার তথ্য',h:'<div class="xsp-pad">'+h+'</div>'};
     }
   };
+  var XS_HI={settings:'gear',anim:'anim',glass:'drop',display:'moon',notif:'bell',info:'info',lang:'globe'};
   function build(key){
     var p=PAGES[key](),el=document.createElement('div');
-    el.className='xsp';el.setAttribute('role','dialog');el.setAttribute('aria-label',p.t);el.setAttribute('data-key',key);
+    el.className='xsp sd-'+(XSP.sdesign||'wa');el.setAttribute('role','dialog');el.setAttribute('aria-label',p.t);el.setAttribute('data-key',key);
     if(key==='menu')el.classList.add('menu');
-    el.innerHTML=(key==='menu'?'':'<div class="xsp-h"><button type="button" class="xsp-b" data-xsb aria-label="পেছনে">'+SV(P.back,24)+'</button><b>'+p.t+'</b></div>')+'<div class="xsp-c">'+p.h+'</div>';
+    el.innerHTML=(key==='menu'?'':'<div class="xsp-h"><button type="button" class="xsp-b" data-xsb aria-label="পেছনে">'+SV(P.back,24)+'</button>'+(XS_HI[key]?'<span class="xsp-hi ic-'+XS_HI[key]+'">'+SV(P[XS_HI[key]],22)+'</span>':'')+'<b>'+xsT(p.t)+'</b></div>')+'<div class="xsp-c">'+xsTH(p.h)+'</div>';
     return el;
   }
   function push(key){
@@ -537,14 +587,14 @@ document.addEventListener('DOMContentLoaded',xsApplyPrefs);
   }
   function refresh(){
     var t=stack[stack.length-1];if(!t)return;
-    var c=t.el.querySelector('.xsp-c'),s=c.scrollTop,p=PAGES[t.key]();c.innerHTML=p.h;c.scrollTop=s;
+    var c=t.el.querySelector('.xsp-c'),s=c.scrollTop,p=PAGES[t.key]();c.innerHTML=xsTH(p.h);c.scrollTop=s;
   }
   window.addEventListener('popstate',function(){
     if(ignore>0){ignore--;return}
     if(stack.length)popTop();
   });
   document.addEventListener('click',function(e){
-    var t=e.target.closest&&e.target.closest('[data-more],[data-nav],[data-xsb],[data-xsp],[data-xsg],[data-xsv],[data-xst],[data-xsa]');if(!t)return;
+    var t=e.target.closest&&e.target.closest('[data-more],[data-nav],[data-xsb],[data-xsp],[data-xsg],[data-xsv],[data-xst],[data-xsa],[data-xsl],[data-xsc],[data-xsd]');if(!t)return;
     if(t.hasAttribute('data-more'))return push('menu');
     if(t.hasAttribute('data-nav'))return push(t.getAttribute('data-nav'));
     if(t.hasAttribute('data-xsb')){try{history.back()}catch(_){popTop()}return}
@@ -553,10 +603,16 @@ document.addEventListener('DOMContentLoaded',xsApplyPrefs);
     var g=t.getAttribute('data-xsg');if(g){XSP.glass=g;xsSavePrefs();xsApplyPrefs();refresh();return}
     var vl=t.getAttribute('data-xsv');if(vl){XSP.vibLv=vl;xsSavePrefs();refresh();xsHaptic('ok');return}
     var th=t.getAttribute('data-xst');if(th){XSP.theme=th;xsSavePrefs();xsApplyPrefs();refresh();return}
+    var ln=t.getAttribute('data-xsl');if(ln){XSP.lang=ln;xsSavePrefs();location.reload();return}
+    var sd=t.getAttribute('data-xsd');if(sd){XSP.sdesign=sd;xsSavePrefs();document.querySelectorAll('.xsp').forEach(function(e){e.className='xsp'+(e.classList.contains('menu')?' menu':'')+' sd-'+sd});refresh();return}
+    var ac=t.getAttribute('data-xsc');if(ac){XSP.accent=ac;xsSavePrefs();xsApplyPrefs();refresh();return}
+    if(t.getAttribute('data-xsa')==='cvmenu'){__cvAsk=__cvAsk?0:1;refresh();return}
+    if(t.getAttribute('data-xsa')==='cvask'){__cvAsk=2;refresh();return}
+    if(t.getAttribute('data-xsa')==='cvno'){__cvAsk=0;refresh();return}
     var a=t.getAttribute('data-xsa');
     if(a==='tk'){xsApp.tkToggle();refresh();return}
     if(a==='cv'){var fi=document.getElementById('xsp-cv-f');if(fi)fi.click();return}
-    if(a==='cvdel'){try{localStorage.removeItem('xsCover')}catch(_){}refresh();return}
+    if(a==='cvdel'){__cvAsk=0;try{localStorage.removeItem('xsCover')}catch(_){}refresh();return}
     if(a==='prof'){closeAll();setTimeout(function(){xsApp.openProf()},60);return}
     if(a==='logout'){closeAll();setTimeout(function(){xsApp.logout()},60)}
   });
@@ -1828,11 +1884,13 @@ var KHV=false;
 function khSetRev(v){KHV=!!v;document.querySelectorAll('.tabwrap').forEach(function(w){w.classList.toggle('rev',KHV)})}
 (function(){
   var G=null;
+  function trk(){return document.querySelector('.tabwrap .tabs')}
+  function wrp(){return document.querySelector('.tabwrap')}
   document.addEventListener('pointerdown',function(e){
     if(e.target.closest&&e.target.closest('.nvmore'))return;
-    var w=e.target.closest&&e.target.closest('.tabwrap');if(!w)return;
-    var tr=w.querySelector('.tabs');
-    G={w:w,tr:tr,x:e.clientX,y:e.clientY,dx:0,lock:null,base:w.classList.contains('rev')?1:0,W:tr.offsetWidth};
+    if(!e.target.closest||!e.target.closest('.tabwrap'))return;
+    var w=wrp();if(!w||!trk())return;
+    G={x:e.clientX,y:e.clientY,dx:0,lock:null,base:w.classList.contains('rev')?1:0};
   },{passive:true});
   window.addEventListener('pointermove',function(e){
     if(!G)return;
@@ -1840,19 +1898,21 @@ function khSetRev(v){KHV=!!v;document.querySelectorAll('.tabwrap').forEach(funct
     if(G.lock===null){if(Math.abs(dx)<8&&Math.abs(dy)<8)return;G.lock=Math.abs(dx)>Math.abs(dy)?'h':'v'}
     if(G.lock!=='h')return;
     G.dx=dx;
-    var px=Math.max(-G.W/6,Math.min(0,-G.base*G.W/6+dx));
-    G.tr.style.transition='none';G.tr.style.transform='translateX('+px+'px)';
+    var tr=trk();if(!tr)return;
+    var S=tr.offsetWidth/6;
+    var px=Math.max(-S,Math.min(0,-G.base*S+dx));
+    tr.style.transition='none';tr.style.transform='translateX('+px+'px)';
   },{passive:true});
   function end(){
     if(!G)return;var g=G;G=null;
-    if(g.lock!=='h'){g.tr.style.transition='';g.tr.style.transform='';return}
+    var tr=trk();if(!tr)return;
+    if(g.lock!=='h'){tr.style.transition='';tr.style.transform='';return}
     var goRev=g.base?!(g.dx>40):(g.dx<-40);
-    if(S.tab==='khala')goRev=true;
-    var target=goRev?-g.W/6:0;
-    g.tr.style.transition='transform .34s cubic-bezier(.32,.72,0,1)';
-    g.tr.style.transform='translateX('+target+'px)';
+    var S=tr.offsetWidth/6;
+    tr.style.transition='transform .34s cubic-bezier(.32,.72,0,1)';
+    tr.style.transform='translateX('+(goRev?-S:0)+'px)';
     khSetRev(goRev);
-    setTimeout(function(){g.tr.style.transition='';g.tr.style.transform=''},360);
+    setTimeout(function(){var t2=trk();if(t2){t2.style.transition='';t2.style.transform=''}},360);
   }
   window.addEventListener('pointerup',end);
   window.addEventListener('pointercancel',end);
