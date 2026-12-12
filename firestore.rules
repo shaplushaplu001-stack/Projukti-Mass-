@@ -115,8 +115,17 @@ service cloud.firestore {
     match /khalaBills/{docId} {
       allow read: if activeUser();
       allow create, update: if boss()
-        && request.resource.data.keys().hasOnly(['year','month','paid','paidAt','amount','updated'])
+        && request.resource.data.keys().hasOnly(['year','month','paid','paidAt','paidTime','amount','updated'])
         && request.resource.data.amount == 300;
+      allow delete: if false;
+    }
+
+    // খালুকে দেওয়ার কিস্তি (প্রতি মাসে একটি ডকুমেন্ট)
+    match /khalaGiven/{docId} {
+      allow read: if activeUser();
+      allow create, update: if boss()
+        && request.resource.data.keys().hasOnly(['year','month','entries','updated'])
+        && request.resource.data.entries is list;
       allow delete: if false;
     }
 

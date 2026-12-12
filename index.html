@@ -397,6 +397,20 @@ nav .tabwrap.rev .tabs{transform:translateX(-16.6667%)}
 .xsr .ic.ic-globe,.xsp-hi.ic-globe{background:rgba(37,99,235,.14);color:#1D4ED8}
 .xsp-hi{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;flex:none;margin-right:6px}
 .xsp-h b{font-size:21px}
+.kh-led{margin-top:14px;padding:14px;border-radius:16px;background:var(--surface);border:1px solid var(--line)}
+.kh-led h3{margin:0 0 10px;font-size:16px}
+.kh-lr{display:flex;justify-content:space-between;padding:9px 12px;border-radius:12px;background:var(--surface2);margin-bottom:6px;font-size:13.5px;color:var(--muted)}
+.kh-lr b{color:var(--fg);font-size:14px}
+.kh-lr b.due{color:var(--bad)}
+.kh-e{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--surface2);margin:8px 0 0}
+.kh-e b{min-width:70px}
+.kh-e span{flex:1;font-size:12.5px;color:var(--muted)}
+.kh-x{border:0;background:transparent;color:var(--bad);font-size:17px;width:32px;height:32px;border-radius:50%;cursor:pointer}
+.kh-e0{font-size:13px;color:var(--muted);text-align:center;padding:10px 0}
+.kh-form{display:flex;gap:8px;margin-top:12px;align-items:flex-end}
+.kh-form input{flex:1;min-width:0;border:1px solid var(--line);border-radius:12px;padding:11px 12px;font:inherit;font-size:15px;background:var(--surface);color:var(--fg)}
+.kh-form .btn{height:44px}
+.kh-row>span:first-child{width:30px;height:30px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-size:13px;font-weight:700;flex:none;margin-right:2px;font-variant-numeric:tabular-nums}
 .xsr .chv{color:var(--muted);opacity:.6;flex:none;margin-left:6px;display:grid;place-items:center}
 /* ডিজাইন ২: কার্ড */
 .xsp.sd-card .xsp-c{padding:6px 0 40px}
@@ -1059,7 +1073,10 @@ function render(){
   }
   var g=$('.gridwrap');if(g){gs.l=g.scrollLeft;gs.t=g.scrollTop}
   var b=cur();
+  var xbar=document.getElementById('xs-bar'),xmain=document.getElementById('main');
+  if(xbar&&xmain&&xbar.parentNode!==xmain.parentNode)xmain.parentNode.insertBefore(xbar,xmain);
   $('#top').innerHTML=topHtml(b);
+  if(xbar){var xhd=document.querySelector('#top .hd');if(xhd)xhd.insertAdjacentElement('afterend',xbar)}
   $('#main').innerHTML=mainHtml(b);
   $('#nav').innerHTML=navHtml(b);
   if(window.GL)GL.post({ent:!!(b&&S.tab==='ent'),day:S.day,bk:b&&b.id});else{var on=$('.dchip.on');if(on&&on.scrollIntoView)on.scrollIntoView({inline:'center',block:'nearest'})}
@@ -1256,9 +1273,11 @@ function renderSheet(){
   var b=cur(),h='';
   var k=s.kind,d=s.d;
   if(k==='cell')h=cellSheet(b,d);else if(k==='books')h=booksSheet();else if(k==='newbook')h=newBookSheet(b);
-  else if(k==='settings')h=settingsSheet(b);else if(k==='bz')h=bzSheet(b,d);else if(k==='mem')h=memSheet(b,d);else if(k==='confirm')h=confirmSheet(d);else if(k==='prof')h=profSheet();
+  else if(k==='settings')h=settingsSheet(b);else if(k==='bz')h=bzSheet(b,d);else if(k==='mem')h=memSheet(b,d);else if(k==='confirm')h=confirmSheet(d);else if(k==='khgopt')h=khgOptSheet(d);else if(k==='khgedit')h=khgEditSheet(d);else if(k==='prof')h=profSheet();
   el.dataset.kind=k;el.dataset.sig=JSON.stringify(d);el.innerHTML=h;
 }
+function khgOptSheet(d){return shell('কী করবেন?','<p style="margin:4px 0 0">এই জমাটি নিয়ে কী করতে চান?</p><div class="acts" style="flex-direction:column"><button class="btn" data-act="khgedit" data-i="'+d.i+'">পরিবর্তন করুন</button><button class="btn dng" data-act="khgdel" data-i="'+d.i+'">মুছুন</button><button class="btn" data-act="close">বাতিল</button></div>')}
+function khgEditSheet(d){var e=khGiven()[d.i]||{a:''};return shell('জমা বদলান','<label class="fl" for="khg-new">নতুন অঙ্ক</label><input type="number" inputmode="numeric" id="khg-new" data-first value="'+e.a+'"><div class="acts"><button class="btn" data-act="close">বাতিল</button><button class="btn pri" data-act="khgsave" data-i="'+d.i+'">সংরক্ষণ করুন</button></div>')}
 function cellSheet(b,d){
   var m=b.members.filter(function(x){return x.id===d.m})[0];if(!m)return '';
   var dt=dl(dayDate(b,d.d)),dep=d.k==='dep',x=dep?(b.dep&&b.dep[m.id]&&b.dep[m.id][d.d]):(b.meal&&b.meal[m.id]&&b.meal[m.id][d.d]);
@@ -1456,7 +1475,7 @@ document.addEventListener('submit',function(e){
     touch(b);S.sheet=null;render();
   }else if(k==='memadd'){
     var nm=$('#newmem').value.trim();if(!nm)return;
-    b.members.push({id:'m'+uid(),name:nm});touch(b);render();var n=$('#newmem');if(n)n.focus();
+    b.members.push({id:'m'+uid(),name:nm,since:(function(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')})()});touch(b);render();var n=$('#newmem');if(n)n.focus();
   }else if(k==='memren'){
     var nn=$('#mr-n').value.trim();if(!nn)return;
     b.members.filter(function(m){return m.id===S.sheet.d.id})[0].name=nn;touch(b);S.sheet=null;render();
@@ -1724,15 +1743,42 @@ var KHM=['জানুয়ারি','ফেব্রুয়ারি','ম�
 function khBn(s){return String(s).replace(/[0-9]/g,function(d){return '০১২৩৪৫৬৭৮৯'[+d]})}
 function khCanEdit(){return (S.role==='owner'||S.role==='admin')&&!S.readOnly}
 function khKey(mid){return KH.y+'-'+(KH.m+1)+'-'+mid}
-function khMembers(){var b=cur();return (b&&b.members)||[]}
+function khMemberOn(m,y,mo){if(!m.since)return true;return m.since<=y+'-'+String(mo).padStart(2,'0')}
+function khMembers(y,mo){var b=cur();var all=(b&&b.members)||[];if(y===undefined)return all;return all.filter(function(m){return khMemberOn(m,y,mo)})}
 function khWatch(){
+  if(fb&&fb.fs&&!KH.gunsub){
+    KH.gunsub=onSnapshot(collection(fb.fs,'khalaGiven'),function(snap){
+      var d={};snap.forEach(function(x){d[x.id]=(x.data().entries)||[]});KH.gv=d;
+      if(S.tab==='khala')render();
+    },function(){KH.gunsub=null});
+  }
   if(KH.unsub||!fb||!fb.fs)return;
   KH.unsub=onSnapshot(collection(fb.fs,'khalaBills'),function(snap){
     var d={};snap.forEach(function(x){d[x.id]=x.data()});KH.data=d;KH.err=false;
     if(S.tab==='khala')render();
   },function(){KH.err=true;KH.unsub=null;if(S.tab==='khala')render()});
 }
-function khPaidCount(mo){var n=0;khMembers().forEach(function(m){var r=KH.data[KH.y+'-'+(mo+1)+'-'+m.id];if(r&&r.paid===true)n++});return n}
+function khPaidCount(mo){var n=0;khMembers(KH.y,mo+1).forEach(function(m){var r=KH.data[KH.y+'-'+(mo+1)+'-'+m.id];if(r&&r.paid===true)n++});return n}
+function khGiven(){return (KH.gv&&KH.gv[KH.y+'-'+(KH.m+1)])||[]}
+function khGSave(ents){
+  var id=KH.y+'-'+(KH.m+1);KH.gv=KH.gv||{};KH.gv[id]=ents;render();
+  setDoc(doc(fb.fs,'khalaGiven',id),{year:KH.y,month:KH.m+1,entries:ents,updated:serverTimestamp()})
+    .catch(function(){toast('সেভ হয়নি, নেট চেক করুন')});
+}
+function khLedgerHtml(){
+  var ed=khCanEdit(),ents=khGiven(),g=ents.reduce(function(s,x){return s+x.a},0),col=khPaidCount(KH.m)*300,left=col-g;
+  var h='<div class="kh-led"><h3>খালুকে দেওয়া হয়েছে</h3>'+
+    '<div class="kh-lr"><span>মোট উঠেছে</span><b>'+fmt(col)+'</b></div>'+
+    '<div class="kh-lr"><span>খালুকে মোট দেওয়া</span><b>'+fmt(g)+'</b></div>'+
+    '<div class="kh-lr"><span>এখনো বাকি</span><b class="due">'+fmt(left)+'</b></div>';
+  ents.forEach(function(x,i){
+    h+='<div class="kh-e"><b>'+fmt(x.a)+'</b><span>'+khBn(x.d)+' · সময় '+khBn(x.t)+'</span>'+
+       (ed?'<button class="kh-x" data-act="khgopt" data-i="'+i+'" aria-label="বদলান বা মুছুন">✕</button>':'')+'</div>';
+  });
+  if(!ents.length)h+='<div class="kh-e0">এখনো খালুকে কিছু দেওয়া হয়নি</div>';
+  if(ed)h+='<div class="kh-form"><input id="khg-amt" type="number" inputmode="numeric" min="1" placeholder="কত টাকা দিলেন"><button class="btn pri" data-act="khgadd">জমা</button></div>';
+  return h+'</div>';
+}
 function khalaHtml(){
   khWatch();
   var h='';
@@ -1740,39 +1786,76 @@ function khalaHtml(){
   if(KH.m<0){
     h+='<div class="kh-y"><button data-act="khy" data-d="-1" aria-label="আগের সাল">‹</button><b>'+khBn(KH.y)+' সাল</b><button data-act="khy" data-d="1" aria-label="পরের সাল">›</button></div>';
     h+='<div class="kh-grid">';
-    var total=khMembers().length;
+
     KHM.forEach(function(n,i){
-      var p=khPaidCount(i);
+      var p=khPaidCount(i),total=khMembers(KH.y,i+1).length;
       h+='<button class="kh-m" data-act="khmon" data-i="'+i+'"><b>'+n+'</b><small>'+(total?khBn(p)+' / '+khBn(total)+' জন পেইড':'কোনো সদস্য নেই')+'</small></button>';
     });
     return h+'</div>';
   }
-  var ms=khMembers(),ed=khCanEdit();
+  var ms=khMembers(KH.y,KH.m+1),ed=khCanEdit();
   h+='<div class="kh-h"><button data-act="khback">‹ মাস</button><b>'+KHM[KH.m]+' '+khBn(KH.y)+'</b><span></span></div>';
   if(!ms.length)return h+'<div class="card empty"><h3>কোনো সদস্য নেই</h3><p>আগে সদস্য ট্যাব থেকে নাম যোগ করুন।</p></div>';
   ms.forEach(function(m,i){
     var r=KH.data[khKey(m.id)],paid=!!(r&&r.paid===true),dt='';
     if(paid&&r.paidAt){var p=String(r.paidAt).split('-');if(p.length===3)dt=khBn(p[2]+'/'+p[1]+'/'+p[0])}
-    h+='<div class="kh-row"><span class="nm">'+khBn(i+1)+'</span><div><div class="nm">'+esc(m.name)+'</div><div class="dt">'+(dt?'তারিখ: '+dt:'')+'</div></div><span>'+fmt(300)+'</span>';
+    h+='<div class="kh-row"><span class="nm">'+khBn(i+1)+'</span><div><div class="nm">'+esc(m.name)+'</div><div class="dt">'+(dt?'তারিখ: '+dt+(r.paidTime?' · সময়: '+khBn(r.paidTime):''):'')+'</div></div><span>'+fmt(300)+'</span>';
     if(ed)h+='<button class="kh-p'+(paid?' on':'')+'" data-act="khpaid" data-id="'+esc(m.id)+'">'+(paid?'পেইড ✓':'পেইড')+'</button>';
     else h+='<span class="kh-st'+(paid?' on':'')+'">'+(paid?'পেইড':'বাকি')+'</span>';
     h+='</div>';
   });
   var pc=ms.filter(function(m){var r=KH.data[khKey(m.id)];return r&&r.paid===true}).length;
-  return h+'<div class="kh-sum">মোট পেইড: <b>'+khBn(pc)+' / '+khBn(ms.length)+'</b> জন · মোট '+fmt(pc*300)+'</div>';
+  return h+'<div class="kh-sum">মোট পেইড: <b>'+khBn(pc)+' / '+khBn(ms.length)+'</b> জন · মোট '+fmt(pc*300)+'</div>'+khLedgerHtml();
 }
 Object.assign(A,{
+  khgadd:function(){
+    if(!khCanEdit())return;
+    var v=Math.floor(Number((document.getElementById('khg-amt')||{}).value));
+    var col=khPaidCount(KH.m)*300,g=khGiven().reduce(function(s,x){return s+x.a},0);
+    if(!v||v<1){toast('সঠিক অঙ্ক লিখুন');return}
+    if(v>col-g){toast('বাকির চেয়ে বেশি লেখা যাবে না');return}
+    var n=new Date(),p2=function(x){return String(x).padStart(2,'0')};
+    khGSave(khGiven().concat([{a:v,d:p2(n.getDate())+'/'+p2(n.getMonth()+1),t:p2(n.getHours())+':'+p2(n.getMinutes())}]));
+  },
+  khgopt:function(t){if(khCanEdit())openSheet('khgopt',{i:+t.dataset.i})},
+  khgedit:function(t){openSheet('khgedit',{i:+t.dataset.i})},
+  khgdel:function(t){var e=khGiven().slice();e.splice(+t.dataset.i,1);S.sheet=null;khGSave(e);render()},
+  khgsave:function(t){
+    var i=+t.dataset.i,v=Math.floor(Number((document.getElementById('khg-new')||{}).value));
+    var e=khGiven().slice(),others=e.reduce(function(s,x,j){return j===i?s:s+x.a},0),col=khPaidCount(KH.m)*300;
+    if(!v||v<1){toast('সঠিক অঙ্ক লিখুন');return}
+    if(others+v>col){toast('মোট উঠা টাকার বেশি হবে না');return}
+    e[i]=Object.assign({},e[i],{a:v});S.sheet=null;khGSave(e);render();
+  },
   khy:function(t){KH.y+=+t.dataset.d;render()},
   khmon:function(t){KH.m=+t.dataset.i;render();window.scrollTo(0,0)},
   khback:function(){KH.m=-1;render()},
   khpaid:function(t){
     if(!khCanEdit()){toast('শুধু মালিক ও অ্যাডমিন বদলাতে পারবেন');return}
     var k=khKey(t.dataset.id),r=KH.data[k],on=!(r&&r.paid===true);
-    var today=new Date().toISOString().slice(0,10);
-    setDoc(doc(fb.fs,'khalaBills',k),{year:KH.y,month:KH.m+1,paid:on,paidAt:on?today:'',amount:300,updated:serverTimestamp()})
-      .catch(function(){toast('সেভ হয়নি, নেট চেক করুন')});
+    if(!on){
+      var mm=khMembers(KH.y,KH.m+1).filter(function(x){return x.id===t.dataset.id})[0];
+      openSheet('confirm',{title:'পেইড বাতিল করবেন?',text:(mm?mm.name:'')+'-এর এই মাসের খালা বিল আনপেইড হয়ে যাবে।',yes:'khunpaid',label:'হ্যাঁ, বাতিল করুন',id:t.dataset.id});
+      return;
+    }
+    var mp=khMembers(KH.y,KH.m+1).filter(function(x){return x.id===t.dataset.id})[0];
+    openSheet('confirm',{title:'পেইড করবেন?',text:(mp?mp.name:'')+'-এর এই মাসের খালা বিল পেইড হিসেবে জমা হবে।',yes:'khpaidyes',label:'হ্যাঁ, পেইড করুন',id:t.dataset.id});
+  },
+  khpaidyes:function(t){
+    if(!khCanEdit()){toast('শুধু মালিক ও অ্যাডমিন বদলাতে পারবেন');return}
+    S.sheet=null;khSave(t.dataset.id,true);render();
+  },
+  khunpaid:function(t){
+    if(!khCanEdit()){toast('শুধু মালিক ও অ্যাডমিন বদলাতে পারবেন');return}
+    S.sheet=null;khSave(t.dataset.id,false);render();
   }
 });
+function khSave(id,on){
+  var k=khKey(id),now=new Date(),today=now.toISOString().slice(0,10),
+      tmv=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+  setDoc(doc(fb.fs,'khalaBills',k),{year:KH.y,month:KH.m+1,paid:on,paidAt:on?today:'',paidTime:on?tmv:'',amount:300,updated:serverTimestamp()})
+    .catch(function(){toast('সেভ হয়নি, নেট চেক করুন')});
+}
 var __tabLast=null,__tabLastTab=null,__gridLast=null,__pgTimer=null,__slide=null;
 var XS_TABS=['sum','ent','grid','bz','mem','khala'],XS_GRIDS=['dep','meal','bz','st','info'];
 function xsReduce(){return window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches}
